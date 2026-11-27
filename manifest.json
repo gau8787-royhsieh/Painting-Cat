@@ -1,0 +1,90 @@
+{
+  "id": "./",
+  "name": "小畫本記帳｜夜貓手繪收支筆記",
+  "short_name": "小畫本記帳",
+  "description": "繪本風夜貓記帳本，支援附註備忘、自訂分類細項、固定支出全年度列舉、分期付款與試算表同步。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "background_color": "#FAF3E3",
+  "theme_color": "#232946",
+  "orientation": "portrait-primary",
+  "lang": "zh-Hant",
+  "dir": "ltr",
+  "categories": [
+    "finance",
+    "productivity",
+    "utilities"
+  ],
+  "launch_handler": {
+    "client_mode": "focus-existing"
+  },
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshot-mobile.png",
+      "sizes": "540x960",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "小畫本記帳手機版總覽畫面"
+    },
+    {
+      "src": "./screenshot-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "小畫本記帳桌面版圖表總覽"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "記一筆收支",
+      "short_name": "記帳",
+      "description": "快速開啟記帳與總覽",
+      "url": "./index.html#dashboard",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "固定支出管理",
+      "short_name": "固定支出",
+      "description": "設定與寫入全年固定支出",
+      "url": "./index.html#recurring",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
