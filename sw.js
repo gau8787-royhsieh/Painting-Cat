@@ -2,7 +2,7 @@
  * 小畫本記帳｜PWA Service Worker
  * 採用 Stale-While-Revalidate 策略快取靜態資源，讓手機在無網路環境下也能秒開記帳
  */
-const CACHE_NAME = 'painting-cat-pro-v2';
+const CACHE_NAME = 'painting-cat-pro-v2.1';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
