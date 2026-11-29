@@ -1,0 +1,16 @@
+{
+  "appId": "com.paintingcat.ledger",
+  "appName": "小畫本記帳",
+  "webDir": ".",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "backgroundColor": "#FAF3E3"
+  },
+  "android": {
+    "backgroundColor": "#FAF3E3"
+  }
+}

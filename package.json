@@ -1,0 +1,19 @@
+{
+  "name": "painting-cat-ledger",
+  "version": "2.0.0",
+  "description": "小畫本記帳｜跨手機與網頁即時同步的手繪記帳 PWA / Capacitor App",
+  "private": true,
+  "scripts": {
+    "dev": "npx serve . -p 8787",
+    "cap:init": "npx cap add ios && npx cap add android",
+    "cap:sync": "npx cap sync",
+    "cap:ios": "npx cap open ios",
+    "cap:android": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/ios": "^6.0.0"
+  }
+}
