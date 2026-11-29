@@ -78,6 +78,16 @@ create table if not exists public.pc_user_settings (
 );
 
 -- ============================================================
+-- 授予已登入使用者 (authenticated) 資料表操作權限（仍受下方 RLS 嚴格隔離）
+-- ============================================================
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on table public.pc_categories to authenticated;
+grant select, insert, update, delete on table public.pc_payment_methods to authenticated;
+grant select, insert, update, delete on table public.pc_transactions to authenticated;
+grant select, insert, update, delete on table public.pc_recurring_expenses to authenticated;
+grant select, insert, update, delete on table public.pc_user_settings to authenticated;
+
+-- ============================================================
 -- 啟用 Row Level Security (RLS)：確保每位使用者只能讀寫自己的帳本
 -- ============================================================
 alter table public.pc_categories enable row level security;
