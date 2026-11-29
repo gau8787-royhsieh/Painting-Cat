@@ -1,11 +1,10 @@
 /**
- * 選用預設雲端設定
- * 若您將本專案部署到自己的 GitHub Pages / Vercel / Netlify，
- * 可直接在此填入公開的 Supabase Project URL 與 Anon Key，
- * 手機與電腦開啟網頁後就不需手動重複貼上連線資訊（仍需登入個人帳號密碼）。
- * 留空時亦可直接在 App 內的「☁️ 跨裝置同步」彈窗中填寫並儲存在本機。
+ * 預設雲端連線設定（Supabase 公開 Client 連線資訊）
+ * 本設定僅包含公開 Project URL 與受 Row Level Security (RLS) 保護的公開 anon key，
+ * 讓手機與網頁開啟後皆可免重複貼上連線位址，直接登入個人帳號即刻同步。
  */
 export const DEFAULT_CLOUD_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://owdhplxateybahexorcn.supabase.co',
+  supabaseAnonKey:
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im93ZGhwbHhhdGV5YmFoZXhvcmNuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5Mzk0MTcsImV4cCI6MjExMTUxNTQxN30.J1FpEQqFo1RO8xkOCcarkn-G3DYz6RB-VPDl-XVdUdg',
 };
