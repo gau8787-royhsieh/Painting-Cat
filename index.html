@@ -49,9 +49,6 @@
       <!-- 4 張頂部紙膠帶 KPI 卡片 -->
       <div class="kpi-grid" id="kpi-grid"></div>
 
-      <!-- 每月支出預算進度條（有設定預算時顯示） -->
-      <div id="budget-banner-mount"></div>
-
       <!-- 各支付方式消費累計 -->
       <section class="sketch-card">
         <div class="section-heading section-heading--sky">
@@ -150,11 +147,17 @@
       <section class="sketch-card">
         <div class="section-heading">
           <h2>📖 收支明細筆記 <span id="tx-count-badge" class="meta-pill" style="margin-left:6px;">0 筆</span></h2>
-          <div class="range-tabs" id="ledger-range-tabs">
-            <button type="button" class="range-tab" data-range="today">☀️ 今日</button>
-            <button type="button" class="range-tab is-active" data-range="month">🗓️ 本月</button>
-            <button type="button" class="range-tab" data-range="year">📅 今年</button>
-            <button type="button" class="range-tab" data-range="all">📚 全部</button>
+          <div class="ledger-range-controls">
+            <div class="range-tabs" id="ledger-range-tabs">
+              <button type="button" class="range-tab" data-range="today">☀️ 今日</button>
+              <button type="button" class="range-tab is-active" data-range="month">🗓️ 月份</button>
+              <button type="button" class="range-tab" data-range="year">📅 今年</button>
+            </div>
+            <div class="ledger-month-picker-wrap" id="ledger-month-wrap">
+              <button type="button" class="range-month-nav" id="ledger-month-prev" aria-label="上個月" title="上個月">◀</button>
+              <input class="sketch-input ledger-month-input" type="month" id="ledger-month-picker" aria-label="選擇明細月份" />
+              <button type="button" class="range-month-nav" id="ledger-month-next" aria-label="下個月" title="下個月">▶</button>
+            </div>
           </div>
         </div>
 
@@ -260,10 +263,10 @@
         <span><strong>自由拖曳排序已啟用：</strong>按住左側 <code>⠿</code> 把手可拖動分類與支付方式排列順序；直接按住各分類下的<strong>細項標籤</strong>即可自由拖動排序（手機觸控與電腦滑鼠皆適用），順序會自動儲存並同步到其他裝置！</span>
       </div>
 
-      <!-- 預算與備份管理 -->
+      <!-- 資料備份與重設 -->
       <section class="sketch-card">
-        <div class="section-heading">
-          <h2>🎯 預算設定與資料備份</h2>
+        <div class="section-heading" style="margin-bottom:0;">
+          <h2>💾 資料備份與重設</h2>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
             <button type="button" class="btn btn--sky btn--sm" id="export-json-btn">💾 匯出 JSON 備份</button>
             <button type="button" class="btn btn--moon btn--sm" id="import-json-btn">📥 匯入 JSON 還原</button>
@@ -271,12 +274,6 @@
             <button type="button" class="btn btn--danger btn--sm" id="reset-all-btn">🧹 清空重設</button>
             <input type="file" id="import-json-input" accept=".json,application/json" hidden />
           </div>
-        </div>
-
-        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
-          <label class="form-label" for="monthly-budget-input" style="margin:0;">每月支出預算目標 (NT$，設為 0 則隱藏進度條)：</label>
-          <input class="sketch-input" type="number" id="monthly-budget-input" min="0" step="500" inputmode="numeric" style="width:160px;" placeholder="例如：20000" />
-          <button type="button" class="btn btn--primary btn--sm" id="save-budget-btn">儲存預算</button>
         </div>
       </section>
 
