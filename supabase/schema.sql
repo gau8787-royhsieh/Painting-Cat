@@ -78,8 +78,14 @@ create table if not exists public.pc_user_settings (
 );
 
 -- ============================================================
--- 授予已登入使用者 (authenticated) 資料表操作權限（仍受下方 RLS 嚴格隔離）
+-- 回收匿名與公開存取，僅授予已登入使用者 (authenticated) 資料表操作權限（仍受下方 RLS 嚴格隔離）
 -- ============================================================
+revoke all on table public.pc_categories from anon, public;
+revoke all on table public.pc_payment_methods from anon, public;
+revoke all on table public.pc_transactions from anon, public;
+revoke all on table public.pc_recurring_expenses from anon, public;
+revoke all on table public.pc_user_settings from anon, public;
+
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on table public.pc_categories to authenticated;
 grant select, insert, update, delete on table public.pc_payment_methods to authenticated;
