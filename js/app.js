@@ -40,6 +40,7 @@ import {
   getCurrentYear,
   getCurrentYearMonth,
   getTodayStr,
+  sanitizeHexColor,
   showToast,
 } from './utils.js';
 
@@ -242,7 +243,7 @@ function renderTxFormOptions() {
       (c) => `
       <button type="button" class="choice-pill ${c.id === ui.selectedCategoryId ? 'is-selected' : ''}"
         data-select-cat="${escapeHtml(c.id)}"
-        style="${c.id === ui.selectedCategoryId ? `background:${escapeHtml(c.color)}` : ''}">
+        style="${c.id === ui.selectedCategoryId ? `background:${sanitizeHexColor(c.color)}` : ''}">
         ${escapeHtml(c.icon)} ${escapeHtml(c.name)}
       </button>
     `
@@ -432,7 +433,7 @@ function renderTransactionList() {
 
       return `
         <article class="tx-item">
-          <div class="tx-icon-badge" style="background:${escapeHtml(cat?.color || '#F2B46D')}">
+          <div class="tx-icon-badge" style="background:${sanitizeHexColor(cat?.color || '#F2B46D')}">
             ${escapeHtml(cat?.icon || '🏷️')}
           </div>
           <div class="tx-main">
@@ -644,7 +645,7 @@ function renderCategoryColumn(containerId, type) {
         <div class="cat-card-header">
           <div class="cat-card-left">
             <span class="drag-handle cat-drag-handle" title="按住拖曳調整分類順序" aria-label="拖曳分類排序">⠿</span>
-            <span class="cat-color-badge" style="background:${escapeHtml(cat.color)}">${escapeHtml(cat.icon)}</span>
+            <span class="cat-color-badge" style="background:${sanitizeHexColor(cat.color)}">${escapeHtml(cat.icon)}</span>
             <span class="cat-card-name">${escapeHtml(cat.name)}</span>
           </div>
           <div class="cat-card-actions">
@@ -903,7 +904,9 @@ function renderSyncIndicators(info) {
     authForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = document.getElementById('auth-email').value;
-      const password = document.getElementById('auth-password').value;
+      const passwordInput = document.getElementById('auth-password');
+      const password = passwordInput.value;
+      passwordInput.value = '';
       try {
         await cloudSync.signIn(email, password);
         showToast('登入成功！已啟動即時跨裝置同步 ☁️');
@@ -914,11 +917,13 @@ function renderSyncIndicators(info) {
 
     document.getElementById('cloud-signup-btn').addEventListener('click', async () => {
       const email = document.getElementById('auth-email').value;
-      const password = document.getElementById('auth-password').value;
+      const passwordInput = document.getElementById('auth-password');
+      const password = passwordInput.value;
       if (!email || password.length < 6) {
         showToast('請輸入有效 Email 與至少 6 碼密碼', 'error');
         return;
       }
+      passwordInput.value = '';
       try {
         const res = await cloudSync.signUp(email, password);
         if (res.needsEmailConfirm) {
@@ -980,15 +985,19 @@ function initEventListeners() {
   document.getElementById('open-sync-modal-btn').addEventListener('click', openSync);
   document.getElementById('mobile-sync-modal-btn').addEventListener('click', openSync);
 
-  // 儲存 Supabase 連線設定
+  // 儲存 Supabase 連線設定（含嚴格 HTTPS 網域驗證）
   document.getElementById('sync-config-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    cloudSync.saveConfig({
-      supabaseUrl: document.getElementById('supabase-url-input').value,
-      supabaseAnonKey: document.getElementById('supabase-key-input').value,
-      autoSync: document.getElementById('sync-auto-toggle').checked,
-    });
-    showToast('已儲存雲端連線設定 ☁️');
+    try {
+      cloudSync.saveConfig({
+        supabaseUrl: document.getElementById('supabase-url-input').value,
+        supabaseAnonKey: document.getElementById('supabase-key-input').value,
+        autoSync: document.getElementById('sync-auto-toggle').checked,
+      });
+      showToast('已儲存雲端連線設定 ☁️');
+    } catch (err) {
+      showToast(err.message || '連線設定格式錯誤', 'error');
+    }
   });
 
   // 複製 Supabase 建表 SQL
@@ -1393,7 +1402,7 @@ function initEventListeners() {
     const addSubBtn = e.target.closest('[data-inline-sub-add]');
     if (addSubBtn) {
       const catId = addSubBtn.dataset.inlineSubAdd;
-      const input = document.querySelector(`[data-inline-sub-input="${catId}"]`);
+      const input = addSubBtn.closest('.inline-add-row')?.querySelector('input');
       const val = input?.value.trim();
       if (!val) return;
       const cat = state.categories.find((c) => c.id === catId);
@@ -1440,14 +1449,13 @@ function initEventListeners() {
   document.getElementById('expense-category-list').addEventListener('click', handleCategoryListClick);
   document.getElementById('income-category-list').addEventListener('click', handleCategoryListClick);
 
-  // 細項快速輸入框按 Enter 直接新增
+  // 細項快速輸入框按 Enter 直接新增（透過 DOM 鄰近節點查找，避免選擇器注入）
   const handleInlineSubKeydown = (e) => {
     if (e.key !== 'Enter') return;
     const input = e.target.closest('[data-inline-sub-input]');
     if (!input) return;
     e.preventDefault();
-    const catId = input.dataset.inlineSubInput;
-    const btn = document.querySelector(`[data-inline-sub-add="${catId}"]`);
+    const btn = input.closest('.inline-add-row')?.querySelector('[data-inline-sub-add]');
     if (btn) btn.click();
   };
   document.getElementById('expense-category-list').addEventListener('keydown', handleInlineSubKeydown);
@@ -1546,6 +1554,9 @@ function initEventListeners() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error('備份檔案超過 5 MB 上限');
+      }
       const text = await file.text();
       const imported = parseImportedJson(text, state);
       state = imported;

@@ -1,6 +1,12 @@
 /**
- * 通用工具函式：ID 生成、日期計算、金額格式化、HTML 跳脫與 Toast 通知
+ * 通用工具函式：ID 生成、日期計算、金額格式化、HTML 跳脫、資安輸入消毒與 Toast 通知
  */
+
+const SAFE_HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+const SAFE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 /** 產生唯一識別碼（支援無 crypto.randomUUID 的舊瀏覽器） */
 export function generateId(prefix = 'id') {
@@ -33,7 +39,8 @@ export function getCurrentYear() {
 
 /** 將日期字串往後加上指定月份，自動處理月底日期（如 1/31 + 1 月 -> 2/28） */
 export function addMonthsToDateStr(dateStr, monthsToAdd) {
-  const [y, m, d] = dateStr.split('-').map(Number);
+  const safe = sanitizeDateStr(dateStr);
+  const [y, m, d] = safe.split('-').map(Number);
   const targetMonthIndex = (m - 1) + monthsToAdd;
   const targetYear = y + Math.floor(targetMonthIndex / 12);
   const normalizedMonth = ((targetMonthIndex % 12) + 12) % 12;
@@ -44,7 +51,7 @@ export function addMonthsToDateStr(dateStr, monthsToAdd) {
 
 /** 格式化金額（加上千分位與 NT$ 或 $） */
 export function formatCurrency(amount, { showSign = false, prefix = '$' } = {}) {
-  const num = Number(amount) || 0;
+  const num = Number.isFinite(Number(amount)) ? Number(amount) : 0;
   const absFormatted = Math.round(Math.abs(num)).toLocaleString('zh-TW');
   if (showSign) {
     if (num > 0) return `+${prefix}${absFormatted}`;
@@ -62,6 +69,86 @@ export function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+/** 嚴格驗證 6 位 Hex 色碼，防止透過 inline style 進行 CSS 注入 */
+export function sanitizeHexColor(val, fallback = '#F2B46D') {
+  const s = String(val ?? '').trim();
+  return SAFE_HEX_COLOR_RE.test(s) ? s : fallback;
+}
+
+/** 驗證並正規化日期字串（YYYY-MM-DD） */
+export function sanitizeDateStr(val, fallback = null) {
+  const s = String(val ?? '').trim();
+  if (!SAFE_DATE_RE.test(s)) return fallback || getTodayStr();
+  const [y, m, d] = s.split('-').map(Number);
+  if (y < 1970 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) {
+    return fallback || getTodayStr();
+  }
+  return s;
+}
+
+/** 驗證識別碼僅含安全字元，避免 DOM 選擇器或查詢注入 */
+export function sanitizeSafeId(val, fallbackPrefix = 'id') {
+  const s = String(val ?? '').trim();
+  return SAFE_ID_RE.test(s) ? s : generateId(fallbackPrefix);
+}
+
+/** 驗證 UUID 格式（用於比對 Supabase user_id） */
+export function isValidUuid(val) {
+  return UUID_RE.test(String(val ?? '').trim());
+}
+
+/** 限制文字長度並移除不可見控制字元（保留換行） */
+export function sanitizeText(val, maxLen = 200) {
+  return String(val ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .slice(0, maxLen);
+}
+
+/** 消毒金額為安全非負有限整數（上限 10 億，防止 NaN / Infinity / 負數注入） */
+export function sanitizeAmount(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(1_000_000_000, Math.round(num));
+}
+
+/** 安全解析 JSON 並濾除原型鏈汙染關鍵字（__proto__ / constructor / prototype） */
+export function safeJsonParse(rawText) {
+  return JSON.parse(rawText, (key, value) => {
+    if (FORBIDDEN_JSON_KEYS.has(key)) return undefined;
+    return value;
+  });
+}
+
+/** 嚴格驗證 Supabase Project URL（強制 HTTPS 且限合法 Supabase 網域，防止憑證外洩） */
+export function validateSupabaseUrl(rawUrl) {
+  const trimmed = String(rawUrl ?? '').trim().replace(/\/+$/, '');
+  if (!trimmed) return { valid: true, url: '' };
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:') {
+      return { valid: false, error: 'Supabase 網址必須使用安全的 https:// 協定' };
+    }
+    if (u.username || u.password) {
+      return { valid: false, error: '網址不可包含帳號或密碼資訊' };
+    }
+    if (u.search || u.hash || (u.pathname && u.pathname !== '/')) {
+      return { valid: false, error: '請填寫純專案根網址（例如 https://xxxx.supabase.co）' };
+    }
+    const host = u.hostname.toLowerCase();
+    const isSupabaseHost =
+      /^[a-z0-9-]+\.supabase\.(co|in)$/.test(host);
+    if (!isSupabaseHost) {
+      return {
+        valid: false,
+        error: '為保護登入憑證安全，僅允許官方 *.supabase.co 或 *.supabase.in 專案網址',
+      };
+    }
+    return { valid: true, url: u.origin };
+  } catch (_) {
+    return { valid: false, error: 'Supabase 網址格式不正確' };
+  }
 }
 
 /** 移動陣列中指定索引的元素到新位置（回傳新陣列，不改動原陣列） */
@@ -97,6 +184,7 @@ export function downloadTextFile(filename, content, mimeType = 'application/json
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
+  a.rel = 'noopener noreferrer';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -108,10 +196,11 @@ let toastTimer = null;
 export function showToast(message, type = 'success') {
   const el = document.getElementById('toast');
   if (!el) return;
-  el.textContent = message;
-  el.className = `toast toast--${type} toast--visible`;
+  el.textContent = String(message ?? '');
+  const safeType = ['success', 'error', 'info'].includes(type) ? type : 'success';
+  el.className = `toast toast--${safeType} toast--visible`;
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.classList.remove('toast--visible');
-  }, 2800);
+  }, 3000);
 }

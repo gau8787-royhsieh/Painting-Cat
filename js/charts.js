@@ -3,7 +3,7 @@
  * 1. 每月各項支出佔比大餅圖（粗墨線＋粉蠟筆配色＋圖例）
  * 2. 年度收支曲線圖（平滑面積曲線＋可愛貓掌資料節點＋互動提示）
  */
-import { escapeHtml, formatCurrency } from './utils.js';
+import { escapeHtml, formatCurrency, sanitizeHexColor } from './utils.js';
 
 /** 繪製每月支出佔比甜甜圈大餅圖 */
 export function renderExpenseDonutChart(container, { transactions, categories, yearMonth }) {
@@ -41,7 +41,7 @@ export function renderExpenseDonutChart(container, { transactions, categories, y
         id: catId,
         name: cat ? cat.name : '未分類',
         icon: cat ? cat.icon : '🏷️',
-        color: cat ? cat.color : '#F2B46D',
+        color: sanitizeHexColor(cat ? cat.color : '#F2B46D'),
         amount,
         ratio: grandTotal > 0 ? amount / grandTotal : 0,
       };

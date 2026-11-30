@@ -15,11 +15,19 @@
  * @param {'vertical'|'grid'} [options.layout='vertical'] - 排列方式（垂直清單或自動換行格狀）
  * @param {(fromIndex: number, toIndex: number) => void} options.onReorder - 拖曳放開後回報新舊索引
  */
+const containerCleanups = new WeakMap();
+
 export function enableSortable(
   container,
   { itemSelector, handleSelector = null, layout = 'vertical', onReorder }
 ) {
   if (!container) return;
+
+  // 若同一容器重繪時再次綁定，先移除舊監聽器避免記憶體洩漏與重複觸發
+  const prevCleanup = containerCleanups.get(container);
+  if (typeof prevCleanup === 'function') {
+    prevCleanup();
+  }
 
   const getItems = () =>
     Array.from(container.children).filter((el) => el.matches(itemSelector));
@@ -194,4 +202,7 @@ export function enableSortable(
   };
 
   container.addEventListener('pointerdown', onPointerDown);
+  containerCleanups.set(container, () => {
+    container.removeEventListener('pointerdown', onPointerDown);
+  });
 }

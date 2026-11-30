@@ -1,13 +1,22 @@
 /**
- * 零依賴 Supabase Auth + PostgREST + Realtime WebSocket 跨裝置雙向同步引擎
- * - 支援 Email/密碼登入與註冊
- * - 單筆紀錄層級（Upsert + updated_at LWW 衝突合併），避免多裝置互相覆蓋
- * - 離線佇列（Offline Outbox）：離線記帳與拖曳排序後，恢復連線自動推送
- * - Realtime 即時訂閱：手機編輯後網頁秒速同步，無需手動重新整理
+ * 零依賴 Supabase Auth + PostgREST + Realtime WebSocket 跨裝置雙向同步引擎（資安強化版）
+ * - 嚴格驗證 Supabase HTTPS 官方網域，變更主機時自動清除舊權杖防止憑證外洩
+ * - 登出時立即清除待同步定時器與 WebSocket 連線，杜絕登出後競態請求
+ * - 遠端資料與 Realtime 事件皆強制檢查 user_id 歸屬並消毒所有欄位（防 CSS／格式注入）
  */
 import { DEFAULT_CLOUD_CONFIG } from './config.js';
 import { STORAGE_KEYS } from './constants.js';
 import { mergeRemoteRecord, saveState } from './storage.js';
+import {
+  isValidUuid,
+  safeJsonParse,
+  sanitizeAmount,
+  sanitizeDateStr,
+  sanitizeHexColor,
+  sanitizeSafeId,
+  sanitizeText,
+  validateSupabaseUrl,
+} from './utils.js';
 
 /** 本機實體名稱 <-> Supabase 資料表名稱對照 */
 const TABLE_MAP = {
@@ -26,41 +35,43 @@ const REVERSE_TABLE_MAP = Object.fromEntries(
 function toRemoteRow(entity, item, userId) {
   if (entity === 'categories') {
     return {
-      id: item.id,
+      id: sanitizeSafeId(item.id, 'cat'),
       user_id: userId,
-      type: item.type,
-      name: item.name,
-      icon: item.icon,
-      color: item.color,
-      subitems: Array.isArray(item.subitems) ? item.subitems : [],
-      sort_order: item.sortOrder ?? 0,
+      type: item.type === 'income' ? 'income' : 'expense',
+      name: sanitizeText(item.name, 40),
+      icon: sanitizeText(item.icon || '🏷️', 8),
+      color: sanitizeHexColor(item.color),
+      subitems: Array.isArray(item.subitems)
+        ? item.subitems.slice(0, 100).map((s) => sanitizeText(s, 40))
+        : [],
+      sort_order: Number.isFinite(Number(item.sortOrder)) ? Number(item.sortOrder) : 0,
       updated_at: item.updatedAt,
       deleted_at: item.deletedAt || null,
     };
   }
   if (entity === 'paymentMethods') {
     return {
-      id: item.id,
+      id: sanitizeSafeId(item.id, 'pm'),
       user_id: userId,
-      name: item.name,
-      icon: item.icon,
+      name: sanitizeText(item.name, 40),
+      icon: sanitizeText(item.icon || '💳', 8),
       is_credit_card: Boolean(item.isCreditCard),
-      sort_order: item.sortOrder ?? 0,
+      sort_order: Number.isFinite(Number(item.sortOrder)) ? Number(item.sortOrder) : 0,
       updated_at: item.updatedAt,
       deleted_at: item.deletedAt || null,
     };
   }
   if (entity === 'transactions') {
     return {
-      id: item.id,
+      id: sanitizeSafeId(item.id, 'tx'),
       user_id: userId,
-      type: item.type,
-      date: item.date,
-      amount: Number(item.amount) || 0,
-      category_id: item.categoryId,
-      payment_method_id: item.paymentMethodId,
-      subitem: item.subitem || '',
-      note: item.note || '',
+      type: item.type === 'income' ? 'income' : 'expense',
+      date: sanitizeDateStr(item.date),
+      amount: sanitizeAmount(item.amount),
+      category_id: sanitizeSafeId(item.categoryId, 'cat'),
+      payment_method_id: sanitizeSafeId(item.paymentMethodId, 'pm'),
+      subitem: sanitizeText(item.subitem || '', 80),
+      note: sanitizeText(item.note || '', 500),
       installment_group_id: item.installmentGroupId || null,
       installment_index: item.installmentIndex ?? null,
       installment_total: item.installmentTotal ?? null,
@@ -72,17 +83,17 @@ function toRemoteRow(entity, item, userId) {
   }
   if (entity === 'recurringExpenses') {
     return {
-      id: item.id,
+      id: sanitizeSafeId(item.id, 'rec'),
       user_id: userId,
-      name: item.name,
-      cycle: item.cycle,
-      amount: Number(item.amount) || 0,
-      category_id: item.categoryId,
-      payment_method_id: item.paymentMethodId,
-      subitem: item.subitem || '',
-      start_date: item.startDate,
-      note: item.note || '',
-      sort_order: item.sortOrder ?? 0,
+      name: sanitizeText(item.name, 60),
+      cycle: ['monthly', 'semiannual', 'yearly'].includes(item.cycle) ? item.cycle : 'monthly',
+      amount: sanitizeAmount(item.amount),
+      category_id: sanitizeSafeId(item.categoryId, 'cat'),
+      payment_method_id: sanitizeSafeId(item.paymentMethodId, 'pm'),
+      subitem: sanitizeText(item.subitem || '', 80),
+      start_date: sanitizeDateStr(item.startDate),
+      note: sanitizeText(item.note || '', 500),
+      sort_order: Number.isFinite(Number(item.sortOrder)) ? Number(item.sortOrder) : 0,
       updated_at: item.updatedAt,
       deleted_at: item.deletedAt || null,
     };
@@ -90,49 +101,52 @@ function toRemoteRow(entity, item, userId) {
   if (entity === 'settings') {
     return {
       user_id: userId,
-      monthly_budget: Number(item.monthlyBudget) || 0,
+      monthly_budget: sanitizeAmount(item.monthlyBudget),
       updated_at: item.updatedAt,
     };
   }
   return null;
 }
 
-/** 將 Supabase 資料列轉回本機 camelCase 物件 */
+/** 將 Supabase 資料列轉回本機 camelCase 物件（並全面消毒外部欄位） */
 function fromRemoteRow(entity, row) {
+  if (!row || typeof row !== 'object') return null;
   if (entity === 'categories') {
     return {
-      id: row.id,
-      type: row.type,
-      name: row.name,
-      icon: row.icon || '🏷️',
-      color: row.color || '#F2B46D',
-      subitems: Array.isArray(row.subitems) ? row.subitems : [],
-      sortOrder: Number(row.sort_order) || 0,
+      id: sanitizeSafeId(row.id, 'cat'),
+      type: row.type === 'income' ? 'income' : 'expense',
+      name: sanitizeText(row.name || '未命名分類', 40),
+      icon: sanitizeText(row.icon || '🏷️', 8),
+      color: sanitizeHexColor(row.color),
+      subitems: Array.isArray(row.subitems)
+        ? row.subitems.slice(0, 100).map((s) => sanitizeText(s, 40)).filter(Boolean)
+        : [],
+      sortOrder: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
       updatedAt: row.updated_at,
       deletedAt: row.deleted_at || null,
     };
   }
   if (entity === 'paymentMethods') {
     return {
-      id: row.id,
-      name: row.name,
-      icon: row.icon || '💳',
+      id: sanitizeSafeId(row.id, 'pm'),
+      name: sanitizeText(row.name || '未命名支付', 40),
+      icon: sanitizeText(row.icon || '💳', 8),
       isCreditCard: Boolean(row.is_credit_card),
-      sortOrder: Number(row.sort_order) || 0,
+      sortOrder: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
       updatedAt: row.updated_at,
       deletedAt: row.deleted_at || null,
     };
   }
   if (entity === 'transactions') {
     return {
-      id: row.id,
-      type: row.type,
-      date: row.date,
-      amount: Number(row.amount) || 0,
-      categoryId: row.category_id,
-      paymentMethodId: row.payment_method_id,
-      subitem: row.subitem || '',
-      note: row.note || '',
+      id: sanitizeSafeId(row.id, 'tx'),
+      type: row.type === 'income' ? 'income' : 'expense',
+      date: sanitizeDateStr(row.date),
+      amount: sanitizeAmount(row.amount),
+      categoryId: sanitizeSafeId(row.category_id, 'cat'),
+      paymentMethodId: sanitizeSafeId(row.payment_method_id, 'pm'),
+      subitem: sanitizeText(row.subitem || '', 80),
+      note: sanitizeText(row.note || '', 500),
       installmentGroupId: row.installment_group_id || null,
       installmentIndex: row.installment_index ?? null,
       installmentTotal: row.installment_total ?? null,
@@ -144,27 +158,36 @@ function fromRemoteRow(entity, row) {
   }
   if (entity === 'recurringExpenses') {
     return {
-      id: row.id,
-      name: row.name,
-      cycle: row.cycle,
-      amount: Number(row.amount) || 0,
-      categoryId: row.category_id,
-      paymentMethodId: row.payment_method_id,
-      subitem: row.subitem || '',
-      startDate: row.start_date,
-      note: row.note || '',
-      sortOrder: Number(row.sort_order) || 0,
+      id: sanitizeSafeId(row.id, 'rec'),
+      name: sanitizeText(row.name || '固定支出', 60),
+      cycle: ['monthly', 'semiannual', 'yearly'].includes(row.cycle) ? row.cycle : 'monthly',
+      amount: sanitizeAmount(row.amount),
+      categoryId: sanitizeSafeId(row.category_id, 'cat'),
+      paymentMethodId: sanitizeSafeId(row.payment_method_id, 'pm'),
+      subitem: sanitizeText(row.subitem || '', 80),
+      startDate: sanitizeDateStr(row.start_date),
+      note: sanitizeText(row.note || '', 500),
+      sortOrder: Number.isFinite(Number(row.sort_order)) ? Number(row.sort_order) : 0,
       updatedAt: row.updated_at,
       deletedAt: row.deleted_at || null,
     };
   }
   if (entity === 'settings') {
     return {
-      monthlyBudget: Number(row.monthly_budget) || 0,
+      monthlyBudget: sanitizeAmount(row.monthly_budget),
       updatedAt: row.updated_at,
     };
   }
   return null;
+}
+
+/** 根據 HTTP 狀態碼回傳不暴露後端內部架構的友善錯誤訊息 */
+function formatSafeHttpError(actionLabel, status) {
+  if (status === 401) return `${actionLabel}失敗：登入憑證無效或已過期，請重新登入`;
+  if (status === 403) return `${actionLabel}失敗：存取權限不足（請確認資料庫 RLS 與 GRANT 權限）`;
+  if (status === 404) return `${actionLabel}失敗：找不到目標資料表（請確認已執行 schema.sql）`;
+  if (status === 429) return `${actionLabel}失敗：連線請求過於頻繁，請稍後再試`;
+  return `${actionLabel}失敗（HTTP ${status}），請稍後重試`;
 }
 
 export class CloudSyncManager {
@@ -185,7 +208,6 @@ export class CloudSyncManager {
     this.refCounter = 1;
     this.isSyncing = false;
 
-    // 監聽瀏覽器恢復連線事件，自動補傳離線佇列
     window.addEventListener('online', () => {
       if (this.isAuthenticated()) {
         this.syncAll({ silent: true });
@@ -199,42 +221,66 @@ export class CloudSyncManager {
     });
   }
 
-  /** 載入 Supabase 連線設定（優先使用本機手動設定，次之使用 config.js 預設） */
+  /** 載入 Supabase 連線設定並驗證安全網址格式 */
   loadConfig() {
+    const defaultCheck = validateSupabaseUrl(DEFAULT_CLOUD_CONFIG.supabaseUrl || '');
+    const defaultUrl = defaultCheck.valid ? defaultCheck.url : '';
+
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.SYNC_CONFIG);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const parsed = safeJsonParse(raw);
+        const check = validateSupabaseUrl(parsed?.supabaseUrl || defaultUrl);
         return {
-          supabaseUrl: (parsed.supabaseUrl || DEFAULT_CLOUD_CONFIG.supabaseUrl || '').replace(/\/+$/, ''),
-          supabaseAnonKey: parsed.supabaseAnonKey || DEFAULT_CLOUD_CONFIG.supabaseAnonKey || '',
-          autoSync: parsed.autoSync !== false,
+          supabaseUrl: check.valid ? check.url : defaultUrl,
+          supabaseAnonKey: String(parsed?.supabaseAnonKey || DEFAULT_CLOUD_CONFIG.supabaseAnonKey || '').trim(),
+          autoSync: parsed?.autoSync !== false,
         };
       }
     } catch (_) {
-      // 忽略格式錯誤
+      // 忽略損毀設定，退回預設
     }
     return {
-      supabaseUrl: (DEFAULT_CLOUD_CONFIG.supabaseUrl || '').replace(/\/+$/, ''),
-      supabaseAnonKey: DEFAULT_CLOUD_CONFIG.supabaseAnonKey || '',
+      supabaseUrl: defaultUrl,
+      supabaseAnonKey: String(DEFAULT_CLOUD_CONFIG.supabaseAnonKey || '').trim(),
       autoSync: true,
     };
   }
 
+  /** 儲存連線設定；若更換 Supabase 主機網址則自動清除舊 Session 避免權杖外洩 */
   saveConfig(nextConfig) {
+    const urlCheck = validateSupabaseUrl(nextConfig.supabaseUrl || '');
+    if (!urlCheck.valid) {
+      throw new Error(urlCheck.error);
+    }
+
+    const prevUrl = this.config.supabaseUrl;
+    const nextUrl = urlCheck.url;
+
     this.config = {
-      supabaseUrl: (nextConfig.supabaseUrl || '').trim().replace(/\/+$/, ''),
-      supabaseAnonKey: (nextConfig.supabaseAnonKey || '').trim(),
+      supabaseUrl: nextUrl,
+      supabaseAnonKey: String(nextConfig.supabaseAnonKey || '').trim(),
       autoSync: nextConfig.autoSync !== false,
     };
     localStorage.setItem(STORAGE_KEYS.SYNC_CONFIG, JSON.stringify(this.config));
-    this.emitStatus();
+
+    if (prevUrl && nextUrl !== prevUrl) {
+      this.cancelPendingPush();
+      this.disconnectRealtime();
+      this.saveSession(null);
+      this.setStatus('local');
+    } else {
+      this.emitStatus();
+    }
   }
 
   loadSession() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.AUTH_SESSION);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      const parsed = safeJsonParse(raw);
+      if (!parsed?.access_token || !isValidUuid(parsed?.user?.id)) return null;
+      return parsed;
     } catch (_) {
       return null;
     }
@@ -251,11 +297,16 @@ export class CloudSyncManager {
   }
 
   isConfigured() {
-    return Boolean(this.config.supabaseUrl && this.config.supabaseAnonKey);
+    const check = validateSupabaseUrl(this.config.supabaseUrl);
+    return Boolean(check.valid && check.url && this.config.supabaseAnonKey);
   }
 
   isAuthenticated() {
-    return Boolean(this.isConfigured() && this.session?.access_token && this.session?.user?.id);
+    return Boolean(
+      this.isConfigured() &&
+        this.session?.access_token &&
+        isValidUuid(this.session?.user?.id)
+    );
   }
 
   getUserEmail() {
@@ -279,6 +330,13 @@ export class CloudSyncManager {
         pendingCount: this.getState().pendingOps.length,
         lastSyncedAt: this.getState().lastSyncedAt,
       });
+    }
+  }
+
+  cancelPendingPush() {
+    if (this.pushDebounceTimer) {
+      clearTimeout(this.pushDebounceTimer);
+      this.pushDebounceTimer = null;
     }
   }
 
@@ -315,8 +373,8 @@ export class CloudSyncManager {
       },
       body: JSON.stringify({ refresh_token: this.session.refresh_token }),
     });
-    const data = await res.json();
-    if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token) {
       this.saveSession(null);
       throw new Error('登入憑證已過期，請重新登入');
     }
@@ -331,7 +389,7 @@ export class CloudSyncManager {
   /** 使用 Email 與密碼登入 Supabase */
   async signIn(email, password) {
     if (!this.isConfigured()) {
-      throw new Error('請先填寫並儲存 Supabase Project URL 與 Anon Key');
+      throw new Error('請先填寫並儲存有效的 Supabase Project URL 與 Anon Key');
     }
     const res = await fetch(`${this.config.supabaseUrl}/auth/v1/token?grant_type=password`, {
       method: 'POST',
@@ -341,8 +399,8 @@ export class CloudSyncManager {
       },
       body: JSON.stringify({ email: email.trim(), password }),
     });
-    const data = await res.json();
-    if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.access_token || !isValidUuid(data.user?.id)) {
       throw new Error(data.error_description || data.msg || '登入失敗，請檢查帳號密碼');
     }
     this.saveSession({
@@ -352,7 +410,6 @@ export class CloudSyncManager {
       user: data.user,
     });
 
-    // 初次登入時，將本機現有資料全部排入合併上傳，並從雲端拉回合併
     await this.syncAll({ fullPush: true });
     this.connectRealtime();
   }
@@ -360,7 +417,7 @@ export class CloudSyncManager {
   /** 註冊新帳號 */
   async signUp(email, password) {
     if (!this.isConfigured()) {
-      throw new Error('請先填寫並儲存 Supabase Project URL 與 Anon Key');
+      throw new Error('請先填寫並儲存有效的 Supabase Project URL 與 Anon Key');
     }
     const res = await fetch(`${this.config.supabaseUrl}/auth/v1/signup`, {
       method: 'POST',
@@ -370,11 +427,11 @@ export class CloudSyncManager {
       },
       body: JSON.stringify({ email: email.trim(), password }),
     });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.error_description || data.msg || '註冊失敗');
+      throw new Error(data.error_description || data.msg || '註冊失敗，請確認信箱格式與密碼強度');
     }
-    if (data.access_token && data.user) {
+    if (data.access_token && isValidUuid(data.user?.id)) {
       this.saveSession({
         access_token: data.access_token,
         refresh_token: data.refresh_token,
@@ -388,8 +445,9 @@ export class CloudSyncManager {
     return { needsEmailConfirm: true };
   }
 
-  /** 登出並關閉 Realtime 連線 */
+  /** 登出、取消待推送佇列定時器並關閉 Realtime 連線 */
   async signOut() {
+    this.cancelPendingPush();
     this.disconnectRealtime();
     if (this.isAuthenticated() && navigator.onLine) {
       try {
@@ -422,8 +480,9 @@ export class CloudSyncManager {
       this.setStatus('offline');
       return;
     }
-    if (this.pushDebounceTimer) clearTimeout(this.pushDebounceTimer);
+    this.cancelPendingPush();
     this.pushDebounceTimer = setTimeout(() => {
+      this.pushDebounceTimer = null;
       this.pushPending().catch((err) => {
         this.setStatus('error', err.message || '自動同步失敗');
       });
@@ -447,12 +506,13 @@ export class CloudSyncManager {
     this.setStatus('syncing');
     try {
       await this.ensureValidToken();
+      if (!this.isAuthenticated()) return;
       const userId = this.session.user.id;
       const opsToProcess = [...state.pendingOps];
 
-      // 依資料表分組批次 upsert
       const grouped = new Map();
       for (const op of opsToProcess) {
+        if (!TABLE_MAP[op.entity]) continue;
         if (!grouped.has(op.entity)) grouped.set(op.entity, []);
         if (op.entity === 'settings') {
           grouped.get(op.entity).push(toRemoteRow('settings', state.settings, userId));
@@ -479,12 +539,10 @@ export class CloudSyncManager {
           }
         );
         if (!res.ok) {
-          const text = await res.text();
-          throw new Error(`同步 ${table} 失敗：${text.slice(0, 120)}`);
+          throw new Error(formatSafeHttpError('雲端上傳同步', res.status));
         }
       }
 
-      // 清除已成功推送的項目
       state.pendingOps = state.pendingOps.filter(
         (op) => !opsToProcess.some((done) => done.entity === op.entity && done.id === op.id)
       );
@@ -516,23 +574,24 @@ export class CloudSyncManager {
     this.setStatus('syncing');
     try {
       await this.ensureValidToken();
+      if (!this.isAuthenticated()) return;
       const state = this.getState();
       const userId = this.session.user.id;
       let changedFromRemote = false;
 
-      // 1. 拉取所有資料表並以 LWW 合併
       for (const [entity, table] of Object.entries(TABLE_MAP)) {
         const res = await fetch(
           `${this.config.supabaseUrl}/rest/v1/${table}?user_id=eq.${encodeURIComponent(userId)}&select=*`,
           { headers: this.authHeaders() }
         );
         if (!res.ok) {
-          const text = await res.text();
-          throw new Error(`讀取雲端資料表 ${table} 失敗（請確認已執行 schema.sql）：${text.slice(0, 120)}`);
+          throw new Error(formatSafeHttpError('讀取雲端帳本', res.status));
         }
         const remoteRows = await res.json();
         const remoteMap = new Map();
         for (const row of remoteRows) {
+          // 防禦性驗證：僅接受屬於目前登入使用者的資料列
+          if (row?.user_id && row.user_id !== userId) continue;
           const converted = fromRemoteRow(entity, row);
           if (!converted) continue;
           const key = entity === 'settings' ? 'user_settings' : converted.id;
@@ -542,7 +601,6 @@ export class CloudSyncManager {
           }
         }
 
-        // 若本機紀錄比雲端新、或雲端尚未擁有，排入推送
         if (entity === 'settings') {
           const remoteSetting = remoteMap.get('user_settings');
           const localTime = new Date(state.settings.updatedAt || 0).getTime();
@@ -571,7 +629,6 @@ export class CloudSyncManager {
         this.onStateUpdated();
       }
 
-      // 釋放鎖以執行 pushPending
       this.isSyncing = false;
       await this.pushPending();
 
@@ -585,12 +642,13 @@ export class CloudSyncManager {
     }
   }
 
-  /** 建立 Supabase Realtime WebSocket 訂閱（多裝置秒級更新） */
+  /** 建立 Supabase Realtime WebSocket 訂閱（強制加密 wss:// 與使用者歸屬比對） */
   connectRealtime() {
     if (!this.isAuthenticated() || !navigator.onLine) return;
     this.disconnectRealtime();
 
-    const wsBase = this.config.supabaseUrl.replace(/^https:\/\//, 'wss://').replace(/^http:\/\//, 'ws://');
+    const wsBase = this.config.supabaseUrl.replace(/^https:\/\//, 'wss://');
+    if (!wsBase.startsWith('wss://')) return;
     const wsUrl = `${wsBase}/realtime/v1/websocket?apikey=${encodeURIComponent(this.config.supabaseAnonKey)}&vsn=1.0.0`;
 
     try {
@@ -598,8 +656,11 @@ export class CloudSyncManager {
       this.ws = ws;
 
       ws.onopen = () => {
+        if (!this.isAuthenticated()) {
+          this.disconnectRealtime();
+          return;
+        }
         const userId = this.session.user.id;
-        // 訂閱所有 5 張資料表的 INSERT / UPDATE / DELETE
         const postgresChanges = Object.values(TABLE_MAP).map((table) => ({
           event: '*',
           schema: 'public',
@@ -623,7 +684,6 @@ export class CloudSyncManager {
           })
         );
 
-        // 每 25 秒發送心跳維持連線
         this.heartbeatTimer = setInterval(() => {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(
@@ -640,11 +700,15 @@ export class CloudSyncManager {
 
       ws.onmessage = (evt) => {
         try {
-          const msg = JSON.parse(evt.data);
-          if (msg.event === 'postgres_changes' && msg.payload?.data) {
+          if (!this.isAuthenticated()) return;
+          const msg = safeJsonParse(evt.data);
+          if (msg?.event === 'postgres_changes' && msg.payload?.data) {
             const { table, record } = msg.payload.data;
             const entity = REVERSE_TABLE_MAP[table];
             if (!entity || !record) return;
+            // 強制驗證事件歸屬使用者，防止異常推播污染本機資料
+            if (record.user_id !== this.session.user.id) return;
+
             const converted = fromRemoteRow(entity, record);
             if (!converted) return;
 
@@ -666,7 +730,6 @@ export class CloudSyncManager {
           clearInterval(this.heartbeatTimer);
           this.heartbeatTimer = null;
         }
-        // 若仍在登入狀態且有網路，5 秒後自動重連
         if (this.isAuthenticated() && navigator.onLine) {
           this.reconnectTimer = setTimeout(() => this.connectRealtime(), 5000);
         }
