@@ -1,26 +1,25 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#232946"/>
-  <circle cx="96" cy="96" r="6" fill="#F4C063"/>
-  <circle cx="420" cy="116" r="7" fill="#FAF3E3"/>
-  <circle cx="380" cy="72" r="4" fill="#F4C063"/>
-  <path d="M142 74 A46 46 0 1 0 198 134 A36 36 0 1 1 142 74 Z" fill="#F4C063" stroke="#2D2620" stroke-width="6" stroke-linejoin="round"/>
-  <!-- 貓咪耳朵與頭部 -->
-  <path d="M148 240 L166 156 L220 206 C244 198 268 198 292 206 L346 156 L364 240 C384 270 388 326 364 366 C332 414 180 414 148 366 C124 326 128 270 148 240 Z" fill="#FFFDF8" stroke="#2D2620" stroke-width="12" stroke-linejoin="round"/>
-  <!-- 三花橘斑 -->
-  <path d="M166 156 L220 206 C192 222 162 246 148 266 L148 240 Z" fill="#F2B46D"/>
-  <path d="M346 156 L292 206 C322 218 350 242 364 264 L364 240 Z" fill="#6B5E54"/>
-  <!-- 眼睛與微笑 -->
-  <circle cx="212" cy="276" r="10" fill="#2D2620"/>
-  <circle cx="300" cy="276" r="10" fill="#2D2620"/>
-  <circle cx="192" cy="298" r="14" fill="#F0A6B8" opacity="0.6"/>
-  <circle cx="320" cy="298" r="14" fill="#F0A6B8" opacity="0.6"/>
-  <path d="M244 294 Q256 306 268 294" fill="none" stroke="#2D2620" stroke-width="8" stroke-linecap="round"/>
-  <!-- 小黃畫本 -->
-  <rect x="166" y="328" width="180" height="118" rx="18" fill="#F4C063" stroke="#2D2620" stroke-width="12"/>
-  <line x1="204" y1="328" x2="204" y2="446" stroke="#2D2620" stroke-width="8"/>
-  <line x1="226" y1="368" x2="318" y2="368" stroke="#2D2620" stroke-width="8" stroke-linecap="round"/>
-  <line x1="226" y1="402" x2="296" y2="402" stroke="#2D2620" stroke-width="8" stroke-linecap="round"/>
-  <!-- 小手手 -->
-  <ellipse cx="164" cy="376" rx="22" ry="18" fill="#FFFDF8" stroke="#2D2620" stroke-width="10"/>
-  <ellipse cx="348" cy="376" rx="22" ry="18" fill="#FFFDF8" stroke="#2D2620" stroke-width="10"/>
+  <circle cx="96" cy="96" r="7" fill="#F4C063"/>
+  <circle cx="416" cy="112" r="7" fill="#FAF3E3"/>
+  <circle cx="372" cy="70" r="4.5" fill="#F4C063"/>
+  <path d="M138 72 A42 42 0 1 0 190 128 A33 33 0 1 1 138 72 Z" fill="#F4C063" stroke="#231F20" stroke-width="7" stroke-linejoin="round"/>
+  <!-- 圓滾滾三花吐司小貓（呼應附圖風格） -->
+  <g transform="translate(86, 152) scale(4.6)">
+    <path d="M10 38 C7 31 8 20 11 12 C12 7 15 6 19 9 L26 14 C31 12.5 38 12.5 43 14 L50 9 C54 6 57 7 58 12 C61 20 62 31 59 38 C56 45 48 47 34.5 47 C21 47 13 45 10 38 Z"
+      fill="#FFFDF8" stroke="#231F20" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M11 13 C12 8 15 7 19 9.5 L26 14.5 C28 14 31 13.5 34 13.5 C31 20 22 23 11 22 C10 19 10.3 16 11 13 Z" fill="#7D7A7E"/>
+    <path d="M58 13 C57 8 54 7 50 9.5 L43 14.5 C40 13.8 37 13.5 34 13.5 C36 20 46 23 58 21 C59 18 58.6 15.5 58 13 Z" fill="#F2B46D"/>
+    <path d="M10 38 C7 31 8 20 11 12 C12 7 15 6 19 9 L26 14 C31 12.5 38 12.5 43 14 L50 9 C54 6 57 7 58 12 C61 20 62 31 59 38 C56 45 48 47 34.5 47 C21 47 13 45 10 38 Z"
+      fill="none" stroke="#231F20" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M58 31 C67 31 70 36 69 41 C68 46 61 48 53 45 C50 44 51 40 55 40 C58 40 61 39 61 37 C61 35 58 35 56 35"
+      fill="#F2B46D" stroke="#231F20" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="24" cy="29" r="2.2" fill="#231F20"/>
+    <circle cx="43" cy="29" r="2.2" fill="#231F20"/>
+    <ellipse cx="19" cy="33" rx="3.2" ry="1.8" fill="#F0A6B8" opacity="0.7"/>
+    <ellipse cx="48" cy="33" rx="3.2" ry="1.8" fill="#F0A6B8" opacity="0.7"/>
+    <path d="M31.5 31 Q33.5 33 35.5 31" stroke="#231F20" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M6 27 L11 28 M5.5 32 L11 32" stroke="#231F20" stroke-width="2" stroke-linecap="round"/>
+    <path d="M58 28 L63 27 M58 32 L63.5 32" stroke="#231F20" stroke-width="2" stroke-linecap="round"/>
+  </g>
 </svg>
