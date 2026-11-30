@@ -214,20 +214,20 @@ body.is-dragging-sortable {
 
 .card-cat-deco--peek {
   width: 78px;
-  top: -36px;
-  right: 18px;
+  top: -42px;
+  right: 16px;
 }
 
 .card-cat-deco--sleep {
-  width: 82px;
-  top: -32px;
-  right: 18px;
+  width: 86px;
+  top: -42px;
+  right: 16px;
 }
 
 .card-cat-deco--yarn {
   width: 78px;
-  top: -36px;
-  left: 20px;
+  top: -42px;
+  left: 18px;
 }
 
 .section-heading {
@@ -755,10 +755,55 @@ body.is-dragging-sortable {
 .annual-hover-band { cursor: pointer; }
 
 /* ---------- 明細清單與篩選 ---------- */
+.ledger-range-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .range-tabs {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.ledger-month-picker-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ledger-month-picker-wrap[hidden] {
+  display: none;
+}
+
+.range-month-nav {
+  appearance: none;
+  background: var(--bg-soft);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 1px 2px 0 var(--ink);
+}
+
+.range-month-nav:hover {
+  background: var(--moon);
+}
+
+.ledger-month-input {
+  width: auto !important;
+  padding: 4px 10px !important;
+  font-size: 0.84rem !important;
+  font-weight: 700;
 }
 
 .range-tab {
