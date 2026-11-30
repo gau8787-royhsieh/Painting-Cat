@@ -55,6 +55,7 @@ const ui = {
   annualYear: getCurrentYear(),
   recYear: getCurrentYear(),
   ledgerRange: 'month',
+  ledgerMonth: getCurrentYearMonth(),
   filterType: 'all',
   filterCategory: 'all',
   filterPayment: 'all',
@@ -187,28 +188,6 @@ function renderKpisAndBudget() {
       <div class="kpi-sub">${net >= 0 ? '保持得很好喔 ✨' : '本月支出大於收入 🐾'}</div>
     </div>
   `;
-
-  // 渲染每月支出預算進度條
-  const budgetMount = document.getElementById('budget-banner-mount');
-  const budget = Number(state.settings?.monthlyBudget) || 0;
-  if (budget > 0) {
-    const pct = Math.min(100, Math.round((monthExp / budget) * 100));
-    const remain = budget - monthExp;
-    const fillClass = remain < 0 ? 'budget-fill--over' : pct >= 80 ? 'budget-fill--warn' : '';
-    budgetMount.innerHTML = `
-      <div class="budget-banner">
-        <div class="budget-banner__top">
-          <span>🎯 本月支出預算進度（${formatCurrency(monthExp)} / ${formatCurrency(budget)}）</span>
-          <span>${remain >= 0 ? `還剩 ${formatCurrency(remain)}（已用 ${pct}%）` : `已超支 ${formatCurrency(Math.abs(remain))}！`}</span>
-        </div>
-        <div class="budget-track">
-          <div class="budget-fill ${fillClass}" style="width:${pct}%"></div>
-        </div>
-      </div>
-    `;
-  } else {
-    budgetMount.innerHTML = '';
-  }
 }
 
 function renderPaymentSummary() {
@@ -388,13 +367,18 @@ function renderTransactionList() {
       .join('');
 
   const today = getTodayStr();
-  const ym = getCurrentYearMonth();
+  const selectedMonth = ui.ledgerMonth || getCurrentYearMonth();
   const y = String(getCurrentYear());
   const kw = ui.filterKeyword.trim().toLowerCase();
 
+  // 若先前殘留不支援的範圍值，預設退回月份檢視
+  if (!['today', 'month', 'year'].includes(ui.ledgerRange)) {
+    ui.ledgerRange = 'month';
+  }
+
   const filtered = allTxs.filter((t) => {
     if (ui.ledgerRange === 'today' && t.date !== today) return false;
-    if (ui.ledgerRange === 'month' && !t.date.startsWith(ym)) return false;
+    if (ui.ledgerRange === 'month' && !t.date.startsWith(selectedMonth)) return false;
     if (ui.ledgerRange === 'year' && !t.date.startsWith(y)) return false;
     if (ui.filterType !== 'all' && t.type !== ui.filterType) return false;
     if (ui.filterCategory !== 'all' && t.categoryId !== ui.filterCategory) return false;
@@ -410,10 +394,18 @@ function renderTransactionList() {
 
   document.getElementById('tx-count-badge').textContent = `${filtered.length} 筆`;
 
-  // 時間範圍分頁樣式
+  // 時間範圍分頁樣式與月份選擇器顯示控制
   document.querySelectorAll('#ledger-range-tabs .range-tab').forEach((btn) => {
     btn.classList.toggle('is-active', btn.dataset.range === ui.ledgerRange);
   });
+  const monthWrap = document.getElementById('ledger-month-wrap');
+  const monthPicker = document.getElementById('ledger-month-picker');
+  if (monthWrap) {
+    monthWrap.hidden = ui.ledgerRange !== 'month';
+  }
+  if (monthPicker && monthPicker.value !== selectedMonth) {
+    monthPicker.value = selectedMonth;
+  }
 
   const listEl = document.getElementById('tx-list');
   if (filtered.length === 0) {
@@ -774,7 +766,6 @@ function renderPaymentManageList() {
 }
 
 function renderCategoriesTab() {
-  document.getElementById('monthly-budget-input').value = state.settings?.monthlyBudget || 0;
   renderColorSwatches('new-cat-swatches', ui.newCatColor, (hex) => {
     ui.newCatColor = hex;
   });
@@ -1145,13 +1136,30 @@ function initEventListeners() {
     renderCharts();
   });
 
-  // 明細篩選列
+  // 明細篩選列與月份切換
   document.getElementById('ledger-range-tabs').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-range]');
     if (!btn) return;
     ui.ledgerRange = btn.dataset.range;
     renderTransactionList();
   });
+
+  const shiftLedgerMonth = (delta) => {
+    const base = ui.ledgerMonth || getCurrentYearMonth();
+    const [yStr, mStr] = base.split('-');
+    const shifted = addMonthsToDateStr(`${yStr}-${mStr}-01`, delta);
+    ui.ledgerMonth = shifted.slice(0, 7);
+    ui.ledgerRange = 'month';
+    renderTransactionList();
+  };
+
+  document.getElementById('ledger-month-picker').addEventListener('change', (e) => {
+    ui.ledgerMonth = e.target.value || getCurrentYearMonth();
+    ui.ledgerRange = 'month';
+    renderTransactionList();
+  });
+  document.getElementById('ledger-month-prev').addEventListener('click', () => shiftLedgerMonth(-1));
+  document.getElementById('ledger-month-next').addEventListener('click', () => shiftLedgerMonth(1));
   document.getElementById('filter-type').addEventListener('change', (e) => {
     ui.filterType = e.target.value;
     renderTransactionList();
@@ -1331,17 +1339,7 @@ function initEventListeners() {
     }
   });
 
-  // ---------- 分類、細項、支付方式、預算與備份事件 ----------
-  document.getElementById('save-budget-btn').addEventListener('click', () => {
-    const val = Math.max(0, Math.round(Number(document.getElementById('monthly-budget-input').value) || 0));
-    state.settings = {
-      monthlyBudget: val,
-      updatedAt: new Date().toISOString(),
-    };
-    commitChange([{ entity: 'settings', id: 'user_settings' }]);
-    showToast(val > 0 ? `已設定每月支出預算為 ${formatCurrency(val)} 🎯` : '已關閉預算進度顯示');
-  });
-
+  // ---------- 分類、細項、支付方式與備份事件 ----------
   // 新增分類
   document.getElementById('add-cat-form').addEventListener('submit', (e) => {
     e.preventDefault();
