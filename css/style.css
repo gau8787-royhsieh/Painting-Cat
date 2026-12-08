@@ -44,6 +44,8 @@ html, body {
   background-size: 20px 20px, 100% 100%;
   min-height: 100dvh;
   line-height: 1.5;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body.is-dragging-sortable {
@@ -77,6 +79,12 @@ body.is-dragging-sortable {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.brand-wrap > div {
+  min-width: 0;
 }
 
 .hero-cats-svg {
@@ -204,6 +212,8 @@ body.is-dragging-sortable {
   box-shadow: var(--shadow);
   padding: 20px;
   margin-bottom: 20px;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .card-cat-deco {
@@ -456,12 +466,25 @@ body.is-dragging-sortable {
 
 .form-grid-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.form-grid-2 > *,
+.dashboard-two-col > *,
+.category-columns > *,
+.kpi-grid > *,
+.payment-summary-grid > *,
+.filter-bar > *,
+.schedule-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .form-group {
   margin-bottom: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .form-label-row {
@@ -499,7 +522,10 @@ body.is-dragging-sortable {
 .sketch-input,
 .sketch-select,
 .sketch-textarea {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   background: #FFFDF8;
   color: var(--ink);
   border: 2px solid var(--ink);
@@ -509,6 +535,22 @@ body.is-dragging-sortable {
   font-family: inherit;
   outline: none;
   transition: box-shadow 0.12s ease;
+}
+
+/* 修正 iOS Safari 原生日期／月份輸入框預設最小寬度導致撐破卡片右邊框的問題 */
+input[type="date"].sketch-input,
+input[type="month"].sketch-input {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+input[type="date"].sketch-input::-webkit-date-and-time-value,
+input[type="month"].sketch-input::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
 }
 
 .sketch-input:focus,
@@ -1361,10 +1403,59 @@ body.is-dragging-sortable {
     padding: 15px 13px;
   }
   .form-grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .filter-bar {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .payment-summary-grid {
+    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  }
+  .sketch-input,
+  .sketch-select,
+  .sketch-textarea {
+    font-size: 16px;
+  }
+  .ledger-range-controls {
+    width: 100%;
+  }
+  .ledger-month-picker-wrap {
+    max-width: 100%;
+    flex: 1 1 auto;
+  }
+  .ledger-month-input {
+    width: 148px !important;
+    max-width: calc(100% - 76px) !important;
+    min-height: 36px !important;
+    font-size: 0.88rem !important;
+  }
+  .tx-item {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 9px;
+    padding: 10px 11px;
+  }
+  .tx-icon-badge {
+    width: 38px;
+    height: 38px;
+    font-size: 1.15rem;
+  }
+  .tx-title {
+    overflow-wrap: anywhere;
+  }
+  .cat-card-header {
+    flex-wrap: wrap;
+  }
+  .cat-card-name {
+    overflow-wrap: anywhere;
+  }
+  .inline-add-row .sketch-input,
+  .modal-subitem-row .sketch-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .modal-dialog {
+    max-width: calc(100vw - 24px);
+    padding: 16px 14px;
   }
   .kpi-value {
     font-size: 1.48rem;
