@@ -40,6 +40,7 @@ import {
   getCurrentYear,
   getCurrentYearMonth,
   getTodayStr,
+  nextTimestamp,
   sanitizeHexColor,
   showToast,
 } from './utils.js';
@@ -691,11 +692,10 @@ function renderCategoryColumn(containerId, type) {
     onReorder: (fromIdx, toIdx) => {
       const currentCats = getActiveCategories(state, type);
       const reordered = arrayMove(currentCats, fromIdx, toIdx);
-      const now = new Date().toISOString();
       const ops = [];
       reordered.forEach((c, idx) => {
         c.sortOrder = idx;
-        c.updatedAt = now;
+        c.updatedAt = nextTimestamp(c.updatedAt);
         ops.push({ entity: 'categories', id: c.id });
       });
       commitChange(ops);
@@ -713,7 +713,7 @@ function renderCategoryColumn(containerId, type) {
         const cat = state.categories.find((c) => c.id === catId && !c.deletedAt);
         if (!cat) return;
         cat.subitems = arrayMove(cat.subitems, fromIdx, toIdx);
-        cat.updatedAt = new Date().toISOString();
+        cat.updatedAt = nextTimestamp(cat.updatedAt);
         commitChange([{ entity: 'categories', id: cat.id }]);
         showToast(`已更新「${cat.name}」細項排列順序 ✨`);
       },
@@ -1393,7 +1393,7 @@ function initEventListeners() {
       const idx = Number(removeSubBtn.dataset.removeSubIdx);
       if (cat && idx >= 0 && idx < cat.subitems.length) {
         cat.subitems.splice(idx, 1);
-        cat.updatedAt = new Date().toISOString();
+        cat.updatedAt = nextTimestamp(cat.updatedAt);
         commitChange([{ entity: 'categories', id: cat.id }]);
       }
       return;
@@ -1409,7 +1409,7 @@ function initEventListeners() {
       if (!cat) return;
       if (!cat.subitems.includes(val)) {
         cat.subitems.push(val);
-        cat.updatedAt = new Date().toISOString();
+        cat.updatedAt = nextTimestamp(cat.updatedAt);
         commitChange([{ entity: 'categories', id: cat.id }]);
         showToast(`已新增細項「${val}」`);
       }
@@ -1473,11 +1473,20 @@ function initEventListeners() {
     const cat = state.categories.find((c) => c.id === id);
     if (!cat) return;
 
+    // 直接由目前表單中的細項輸入框讀取最新值，避免行動裝置中文輸入法未失焦時遺漏最後編輯字元
+    const liveSubinputs = Array.from(
+      document.querySelectorAll('#edit-cat-subitems-list .modal-subitem-input')
+    );
+    const collectedSubitems =
+      liveSubinputs.length > 0
+        ? liveSubinputs.map((inp) => inp.value.trim()).filter(Boolean)
+        : ui.editCatSubitems.map((s) => s.trim()).filter(Boolean);
+
     cat.icon = document.getElementById('edit-cat-icon').value.trim() || '🏷️';
     cat.name = document.getElementById('edit-cat-name').value.trim() || cat.name;
     cat.color = ui.editCatColor;
-    cat.subitems = ui.editCatSubitems.map((s) => s.trim()).filter(Boolean);
-    cat.updatedAt = new Date().toISOString();
+    cat.subitems = collectedSubitems;
+    cat.updatedAt = nextTimestamp(cat.updatedAt);
 
     closeModal('edit-cat-modal');
     commitChange([{ entity: 'categories', id: cat.id }]);

@@ -18,6 +18,14 @@ export function generateId(prefix = 'id') {
   return `${prefix}_${ts}_${rand}`;
 }
 
+/** 產生嚴格遞增的 ISO 時間戳（防多裝置時鐘些微誤差或同毫秒連續修改） */
+export function nextTimestamp(prevIso = null) {
+  const nowMs = Date.now();
+  const prevMs = prevIso ? new Date(prevIso).getTime() : 0;
+  const nextMs = Number.isFinite(prevMs) && prevMs >= nowMs ? prevMs + 1 : nowMs;
+  return new Date(nextMs).toISOString();
+}
+
 /** 取得今日日期字串 YYYY-MM-DD（以使用者本地時區為準） */
 export function getTodayStr() {
   const d = new Date();

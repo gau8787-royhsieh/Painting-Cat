@@ -5,7 +5,7 @@
  * - 遠端資料與 Realtime 事件皆強制檢查 user_id 歸屬並消毒所有欄位（防 CSS／格式注入）
  */
 import { DEFAULT_CLOUD_CONFIG } from './config.js';
-import { STORAGE_KEYS } from './constants.js';
+import { DEFAULT_SEED_TIMESTAMP, STORAGE_KEYS } from './constants.js';
 import { mergeRemoteRecord, saveState } from './storage.js';
 import {
   isValidUuid,
@@ -489,7 +489,7 @@ export class CloudSyncManager {
     }, 600);
   }
 
-  /** 僅推送待同步佇列（pendingOps） */
+  /** 僅推送待同步佇列（版本化 Outbox：若傳輸期間使用者又編輯了同一項目，保留該筆並立即續傳） */
   async pushPending() {
     if (!this.isAuthenticated() || this.isSyncing) return;
     if (!navigator.onLine) {
@@ -504,22 +504,28 @@ export class CloudSyncManager {
 
     this.isSyncing = true;
     this.setStatus('syncing');
+    let hasNewerEditsDuringFlight = false;
     try {
       await this.ensureValidToken();
       if (!this.isAuthenticated()) return;
       const userId = this.session.user.id;
       const opsToProcess = [...state.pendingOps];
+      // 記錄每筆送出當時的版本時間戳，防止傳輸中再次修改被誤刪出佇列
+      const uploadedVersions = new Map();
 
       const grouped = new Map();
       for (const op of opsToProcess) {
         if (!TABLE_MAP[op.entity]) continue;
         if (!grouped.has(op.entity)) grouped.set(op.entity, []);
         if (op.entity === 'settings') {
-          grouped.get(op.entity).push(toRemoteRow('settings', state.settings, userId));
+          const row = toRemoteRow('settings', state.settings, userId);
+          grouped.get(op.entity).push(row);
+          uploadedVersions.set(`settings::user_settings`, new Date(state.settings?.updatedAt || 0).getTime());
         } else {
           const item = (state[op.entity] || []).find((x) => x.id === op.id);
           if (item) {
             grouped.get(op.entity).push(toRemoteRow(op.entity, item, userId));
+            uploadedVersions.set(`${op.entity}::${op.id}`, new Date(item.updatedAt || 0).getTime());
           }
         }
       }
@@ -543,21 +549,40 @@ export class CloudSyncManager {
         }
       }
 
-      state.pendingOps = state.pendingOps.filter(
-        (op) => !opsToProcess.some((done) => done.entity === op.entity && done.id === op.id)
-      );
+      // 僅清除「上傳後本機未再變更」的項目；若上傳途中又有新編輯則保留繼續同步
+      state.pendingOps = state.pendingOps.filter((op) => {
+        const key = op.entity === 'settings' ? 'settings::user_settings' : `${op.entity}::${op.id}`;
+        if (!uploadedVersions.has(key)) {
+          // 該項目不在這次送出清單內（可能是傳輸期間新增的待同步項目）
+          return true;
+        }
+        const uploadedMs = uploadedVersions.get(key);
+        const currentIso =
+          op.entity === 'settings'
+            ? state.settings?.updatedAt
+            : (state[op.entity] || []).find((x) => x.id === op.id)?.updatedAt;
+        const currentMs = new Date(currentIso || 0).getTime();
+        if (currentMs > uploadedMs) {
+          hasNewerEditsDuringFlight = true;
+          return true;
+        }
+        return false;
+      });
       state.lastSyncedAt = new Date().toISOString();
       saveState(state);
-      this.setStatus('synced');
+      this.setStatus(state.pendingOps.length > 0 ? 'syncing' : 'synced');
     } catch (err) {
       this.setStatus('error', err.message || '雲端上傳失敗');
       throw err;
     } finally {
       this.isSyncing = false;
+      if (hasNewerEditsDuringFlight && this.isAuthenticated() && navigator.onLine) {
+        this.schedulePush();
+      }
     }
   }
 
-  /** 完整雙向同步：先拉取雲端合併（保留雙方最新修改），再推送本機待上傳／較新資料 */
+  /** 完整雙向同步：先拉取雲端合併（保留雙方最新修改，絕不以新裝置預設值反蓋雲端自訂項目），再推送本機較新資料 */
   async syncAll({ fullPush = false, silent = false } = {}) {
     if (!this.isAuthenticated()) {
       if (!silent) throw new Error('尚未登入雲端帳號');
@@ -572,6 +597,7 @@ export class CloudSyncManager {
 
     this.isSyncing = true;
     this.setStatus('syncing');
+    const seedMs = new Date(DEFAULT_SEED_TIMESTAMP).getTime();
     try {
       await this.ensureValidToken();
       if (!this.isAuthenticated()) return;
@@ -601,21 +627,37 @@ export class CloudSyncManager {
           }
         }
 
+        // 僅推送「本機確有更新」或「雲端尚無該實體資料」的項目；絕不拿未編輯的預設種子覆蓋雲端
         if (entity === 'settings') {
           const remoteSetting = remoteMap.get('user_settings');
           const localTime = new Date(state.settings.updatedAt || 0).getTime();
           const remoteTime = new Date(remoteSetting?.updatedAt || 0).getTime();
-          if (fullPush || !remoteSetting || localTime > remoteTime) {
+          const shouldPush =
+            (!remoteSetting && (localTime > seedMs || fullPush)) ||
+            (remoteSetting && localTime > remoteTime);
+          if (shouldPush) {
             if (!state.pendingOps.some((op) => op.entity === 'settings')) {
               state.pendingOps.push({ entity: 'settings', id: 'user_settings' });
             }
           }
         } else {
+          const cloudHasAnyRows = remoteMap.size > 0;
           for (const localItem of state[entity]) {
             const remoteItem = remoteMap.get(localItem.id);
             const localTime = new Date(localItem.updatedAt || 0).getTime();
             const remoteTime = new Date(remoteItem?.updatedAt || 0).getTime();
-            if (fullPush || !remoteItem || localTime > remoteTime) {
+            const isUntouchedSeed = localTime <= seedMs;
+
+            // 若雲端已經有資料，未修改過的本機預設種子不應該再被推上去干擾雲端
+            if (isUntouchedSeed && cloudHasAnyRows) {
+              continue;
+            }
+
+            const shouldPush =
+              (!remoteItem && (!isUntouchedSeed || !cloudHasAnyRows)) ||
+              (remoteItem && localTime > remoteTime);
+
+            if (shouldPush) {
               if (!state.pendingOps.some((op) => op.entity === entity && op.id === localItem.id)) {
                 state.pendingOps.push({ entity, id: localItem.id });
               }

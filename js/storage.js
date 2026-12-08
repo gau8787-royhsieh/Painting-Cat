@@ -3,6 +3,7 @@
  */
 import {
   APP_VERSION,
+  DEFAULT_SEED_TIMESTAMP,
   STORAGE_KEYS,
   createDefaultCategories,
   createDefaultPaymentMethods,
@@ -32,7 +33,7 @@ export function createInitialState() {
     recurringExpenses: [],
     settings: {
       monthlyBudget: 0,
-      updatedAt: new Date().toISOString(),
+      updatedAt: DEFAULT_SEED_TIMESTAMP,
     },
     /** 待推送到雲端的變更佇列（格式：{ entity, id }） */
     pendingOps: [],
@@ -96,12 +97,14 @@ export function queuePendingOp(state, entity, id) {
   }
 }
 
-/** 依實體名稱取得對應陣列並以 Last-Write-Wins（updatedAt）合併單筆遠端紀錄 */
+/** 依實體名稱取得對應陣列並以嚴格 Last-Write-Wins（remoteTime > localTime）合併單筆遠端紀錄 */
 export function mergeRemoteRecord(state, entity, remoteRecord) {
+  const seedMs = new Date(DEFAULT_SEED_TIMESTAMP).getTime();
+
   if (entity === 'settings') {
     const localTime = new Date(state.settings?.updatedAt || 0).getTime();
     const remoteTime = new Date(remoteRecord.updatedAt || 0).getTime();
-    if (remoteTime >= localTime) {
+    if (remoteTime > localTime) {
       state.settings = {
         monthlyBudget: sanitizeAmount(remoteRecord.monthlyBudget),
         updatedAt: remoteRecord.updatedAt,
@@ -120,9 +123,17 @@ export function mergeRemoteRecord(state, entity, remoteRecord) {
     return true;
   }
 
-  const localTime = new Date(list[idx].updatedAt || 0).getTime();
+  const localItem = list[idx];
+  const localTime = new Date(localItem.updatedAt || 0).getTime();
   const remoteTime = new Date(remoteRecord.updatedAt || 0).getTime();
-  if (remoteTime >= localTime) {
+
+  // 若遠端是未修改的預設種子而本機已有真實編輯，絕不覆蓋本機
+  if (remoteTime <= seedMs && localTime > seedMs) {
+    return false;
+  }
+
+  // 僅當遠端時間「嚴格大於」本機時間時才覆寫，避免同時間戳 Realtime 回聲蓋掉本機狀態
+  if (remoteTime > localTime) {
     list[idx] = remoteRecord;
     return true;
   }
