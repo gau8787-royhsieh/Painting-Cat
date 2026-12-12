@@ -3,7 +3,7 @@
  * - 僅攔截同源 GET 請求，且僅快取 HTTP 200 且 type === 'basic' 的安全回應，防範快取汙染
  * - 不快取任何 Supabase API / Auth 憑證請求
  */
-const CACHE_NAME = 'painting-cat-pro-v2.4';
+const CACHE_NAME = 'painting-cat-pro-v2.5';
 const PRECACHE_ASSETS = [
   './',
   './index.html',

@@ -527,6 +527,67 @@
     </div>
   </div>
 
+  <!-- ==================== 彈窗 5：編輯固定支出項目 ==================== -->
+  <div class="modal-backdrop" id="edit-rec-modal" role="dialog" aria-modal="true" aria-labelledby="edit-rec-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="edit-rec-title">✏️ 編輯固定支出項目</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="edit-rec-modal" aria-label="關閉">×</button>
+      </div>
+      <form id="edit-rec-form">
+        <input type="hidden" id="edit-rec-id" />
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="edit-rec-name">固定支出名稱</label>
+            <input class="sketch-input" type="text" id="edit-rec-name" placeholder="例如：房租、Netflix、手機月租" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-rec-cycle">扣款週期</label>
+            <select class="sketch-select" id="edit-rec-cycle">
+              <option value="monthly">每月一次</option>
+              <option value="semiannual">每半年一次</option>
+              <option value="yearly">每年一次</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="edit-rec-amount">金額 (NT$)</label>
+            <input class="sketch-input" type="number" id="edit-rec-amount" min="1" step="1" inputmode="numeric" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-rec-start-date">起始／扣款基準日</label>
+            <input class="sketch-input" type="date" id="edit-rec-start-date" required />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label class="form-label" for="edit-rec-category">所屬支出分類</label>
+            <select class="sketch-select" id="edit-rec-category"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="edit-rec-payment">扣款支付方式</label>
+            <select class="sketch-select" id="edit-rec-payment"></select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit-rec-subitem">固定支出細項</label>
+          <div class="pill-group" id="edit-rec-subitem-chips" style="margin-bottom:8px;"></div>
+          <input class="sketch-input" type="text" id="edit-rec-subitem" placeholder="點選細項或自行輸入" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="edit-rec-note">📝 附註說明</label>
+          <input class="sketch-input" type="text" id="edit-rec-note" placeholder="選填備註，例如：每月 5 號自動扣繳" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn--danger" id="delete-rec-modal-btn" style="margin-right:auto;">🗑️ 刪除項目</button>
+          <button type="button" class="btn btn--soft" data-close-modal="edit-rec-modal">取消</button>
+          <button type="submit" class="btn btn--primary">💾 儲存修改</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 輕提示 Toast -->
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
