@@ -2,7 +2,7 @@
  * 小畫本記帳｜常數、預設分類、預設支付方式與蠟筆色票定義
  */
 
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.5.0';
 
 /**
  * 預設種子資料專用基準時間戳（1970-01-01）

@@ -558,8 +558,9 @@ function renderRecurringTab() {
                 基準日：${escapeHtml(r.startDate)} ・ 細項：${escapeHtml(r.subitem || r.name)}${r.note ? ` ・ ${escapeHtml(r.note)}` : ''}
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <strong style="font-family:'Patrick Hand',sans-serif;font-size:1.15rem;color:#C9523D;">${formatCurrency(r.amount)}</strong>
+              <button type="button" class="btn btn--soft btn--sm" data-edit-rec="${escapeHtml(r.id)}">編輯</button>
               <button type="button" class="btn btn--danger btn--sm" data-delete-rec="${escapeHtml(r.id)}">刪除</button>
             </div>
           </div>
@@ -1279,15 +1280,69 @@ function initEventListeners() {
   });
 
   document.getElementById('recurring-list').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-delete-rec]');
-    if (!btn) return;
-    const rec = state.recurringExpenses.find((r) => r.id === btn.dataset.deleteRec);
+    const editBtn = e.target.closest('[data-edit-rec]');
+    if (editBtn) {
+      openEditRecModal(editBtn.dataset.editRec);
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-delete-rec]');
+    if (!delBtn) return;
+    const rec = state.recurringExpenses.find((r) => r.id === delBtn.dataset.deleteRec);
     if (!rec) return;
-    const now = new Date().toISOString();
+    const now = nextTimestamp(rec.updatedAt);
     rec.deletedAt = now;
     rec.updatedAt = now;
     commitChange([{ entity: 'recurringExpenses', id: rec.id }]);
     showToast('已刪除固定支出項目', 'info');
+  });
+
+  // 編輯固定支出彈窗事件
+  document.getElementById('edit-rec-category').addEventListener('change', () => {
+    renderEditRecSubitemChips(document.getElementById('edit-rec-category').value);
+  });
+  document.getElementById('edit-rec-subitem-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-edit-rec-pick-sub]');
+    if (!btn) return;
+    document.getElementById('edit-rec-subitem').value = btn.dataset.editRecPickSub;
+  });
+  document.getElementById('edit-rec-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('edit-rec-id').value;
+    const rec = state.recurringExpenses.find((r) => r.id === id);
+    if (!rec) return;
+
+    const name = document.getElementById('edit-rec-name').value.trim();
+    const amount = Math.round(Number(document.getElementById('edit-rec-amount').value) || 0);
+    if (!name || amount <= 0) {
+      showToast('請輸入有效的固定支出名稱與大於 0 的金額', 'error');
+      return;
+    }
+
+    rec.name = name;
+    rec.cycle = document.getElementById('edit-rec-cycle').value;
+    rec.amount = amount;
+    rec.startDate = document.getElementById('edit-rec-start-date').value || rec.startDate;
+    rec.categoryId = document.getElementById('edit-rec-category').value;
+    rec.paymentMethodId = document.getElementById('edit-rec-payment').value;
+    rec.subitem = document.getElementById('edit-rec-subitem').value.trim() || name;
+    rec.note = document.getElementById('edit-rec-note').value.trim();
+    rec.updatedAt = nextTimestamp(rec.updatedAt);
+
+    closeModal('edit-rec-modal');
+    commitChange([{ entity: 'recurringExpenses', id: rec.id }]);
+    showToast(`已更新固定支出「${rec.name}」💾`);
+  });
+  document.getElementById('delete-rec-modal-btn').addEventListener('click', () => {
+    const id = document.getElementById('edit-rec-id').value;
+    const rec = state.recurringExpenses.find((r) => r.id === id);
+    if (!rec) return;
+    const now = nextTimestamp(rec.updatedAt);
+    rec.deletedAt = now;
+    rec.updatedAt = now;
+    closeModal('edit-rec-modal');
+    commitChange([{ entity: 'recurringExpenses', id: rec.id }]);
+    showToast('已刪除固定支出項目 🗑️', 'info');
   });
 
   // 一鍵防重複寫入全年度固定支出
@@ -1683,6 +1738,48 @@ function openEditCatModal(catId) {
   });
   renderEditCatModalSubitems();
   openModal('edit-cat-modal');
+}
+
+function renderEditRecSubitemChips(catId) {
+  const cat = state.categories.find((c) => c.id === catId);
+  const wrap = document.getElementById('edit-rec-subitem-chips');
+  wrap.innerHTML = (cat?.subitems || [])
+    .map(
+      (s) =>
+        `<button type="button" class="subitem-chip-btn" data-edit-rec-pick-sub="${escapeHtml(s)}">${escapeHtml(s)}</button>`
+    )
+    .join('');
+}
+
+function openEditRecModal(recId) {
+  const rec = state.recurringExpenses.find((r) => r.id === recId && !r.deletedAt);
+  if (!rec) return;
+  document.getElementById('edit-rec-id').value = rec.id;
+  document.getElementById('edit-rec-name').value = rec.name || '';
+  document.getElementById('edit-rec-cycle').value = rec.cycle || 'monthly';
+  document.getElementById('edit-rec-amount').value = rec.amount;
+  document.getElementById('edit-rec-start-date').value = rec.startDate || getTodayStr();
+  document.getElementById('edit-rec-subitem').value = rec.subitem || '';
+  document.getElementById('edit-rec-note').value = rec.note || '';
+
+  const expCats = getActiveCategories(state, 'expense');
+  document.getElementById('edit-rec-category').innerHTML = expCats
+    .map(
+      (c) =>
+        `<option value="${escapeHtml(c.id)}" ${c.id === rec.categoryId ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`
+    )
+    .join('');
+  renderEditRecSubitemChips(document.getElementById('edit-rec-category').value);
+
+  const pms = getActivePaymentMethods(state);
+  document.getElementById('edit-rec-payment').innerHTML = pms
+    .map(
+      (p) =>
+        `<option value="${escapeHtml(p.id)}" ${p.id === rec.paymentMethodId ? 'selected' : ''}>${escapeHtml(p.icon)} ${escapeHtml(p.name)}</option>`
+    )
+    .join('');
+
+  openModal('edit-rec-modal');
 }
 
 // ==================== 初始化啟動 ====================
