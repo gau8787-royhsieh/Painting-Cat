@@ -414,29 +414,103 @@ body.is-dragging-sortable {
   display: none !important;
 }
 
-/* 支付方式累計列 */
+/* 支付方式累計頁籤式容器（一次只顯示單一支付方式） */
 .payment-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
-.payment-summary-item {
+.payment-tabs-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.payment-tab-btn {
+  appearance: none;
+  background: var(--bg-soft);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
+  padding: 6px 14px;
+  font-size: 0.86rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.payment-tab-btn:hover {
+  transform: translateY(-1px);
+  background: #FFF4DC;
+}
+
+.payment-tab-btn.is-active {
+  background: var(--moon);
+  box-shadow: 2px 3px 0 var(--ink);
+}
+
+.payment-single-card {
   background: #FFF9EC;
   border: 2px solid var(--ink);
-  border-radius: 14px;
-  padding: 12px;
+  border-radius: 16px;
+  padding: 14px 16px;
   box-shadow: 2px 3px 0 rgba(45, 38, 32, 0.16);
 }
 
-.payment-summary-title {
-  font-weight: 800;
-  font-size: 0.94rem;
-  margin-bottom: 8px;
+.payment-single-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1.8px dashed rgba(45, 38, 32, 0.25);
+}
+
+.payment-single-title {
+  font-weight: 800;
+  font-size: 1.02rem;
+}
+
+.payment-single-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.payment-stat-box {
+  background: #FFFDF8;
+  border: 1.8px solid var(--ink);
+  border-radius: 12px;
+  padding: 10px 10px 8px;
+  text-align: center;
+  min-width: 0;
+}
+
+.payment-stat-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.payment-stat-value {
+  font-family: 'Patrick Hand', 'Noto Sans TC', sans-serif;
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: #C9523D;
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+
+.payment-stat-sub {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
 }
 
 .cc-tag {
@@ -1480,8 +1554,14 @@ input[type="month"].sketch-input::-webkit-date-and-time-value {
   .filter-bar {
     grid-template-columns: minmax(0, 1fr);
   }
-  .payment-summary-grid {
-    grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  .payment-single-stats {
+    gap: 7px;
+  }
+  .payment-stat-box {
+    padding: 8px 6px 6px;
+  }
+  .payment-stat-value {
+    font-size: 1.12rem;
   }
   .sketch-input,
   .sketch-select,
