@@ -559,6 +559,16 @@ input[type="month"].sketch-input::-webkit-date-and-time-value {
   box-shadow: 0 0 0 3px rgba(244, 192, 99, 0.45);
 }
 
+.sketch-input[hidden],
+.sketch-select[hidden],
+.sketch-textarea[hidden] {
+  display: none !important;
+}
+
+.subitem-custom-input {
+  margin-top: 8px;
+}
+
 .sketch-textarea {
   min-height: 68px;
   resize: vertical;
