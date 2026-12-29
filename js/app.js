@@ -50,6 +50,7 @@ let state = loadState();
 
 const ui = {
   activeTab: 'ledger',
+  paymentSummaryExpanded: false,
   formType: 'expense',
   selectedCategoryId: '',
   selectedPaymentId: '',
@@ -999,8 +1000,36 @@ function initEventListeners() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
   document.querySelectorAll('[data-jump-tab]').forEach((btn) => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.jumpTab));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      switchTab(btn.dataset.jumpTab);
+    });
   });
+
+  // 各支付方式消費累計：預設收合，點選標題列切換展開／收合
+  const pmToggleEl = document.getElementById('payment-summary-toggle');
+  const togglePaymentSummary = () => {
+    ui.paymentSummaryExpanded = !ui.paymentSummaryExpanded;
+    const card = document.getElementById('payment-summary-card');
+    const body = document.getElementById('payment-summary-body');
+    const label = document.getElementById('payment-summary-toggle-label');
+    if (card) card.classList.toggle('is-collapsed', !ui.paymentSummaryExpanded);
+    if (body) body.hidden = !ui.paymentSummaryExpanded;
+    if (pmToggleEl) pmToggleEl.setAttribute('aria-expanded', String(ui.paymentSummaryExpanded));
+    if (label) label.textContent = ui.paymentSummaryExpanded ? '收合 ▴' : '點此展開 ▾';
+  };
+  if (pmToggleEl) {
+    pmToggleEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-jump-tab]')) return;
+      togglePaymentSummary();
+    });
+    pmToggleEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        togglePaymentSummary();
+      }
+    });
+  }
 
   // 關閉彈窗按鈕與背景點擊關閉
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
