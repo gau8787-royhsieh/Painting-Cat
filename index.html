@@ -51,13 +51,18 @@
       <!-- 4 張頂部紙膠帶 KPI 卡片 -->
       <div class="kpi-grid" id="kpi-grid"></div>
 
-      <!-- 各支付方式消費累計 -->
-      <section class="sketch-card">
-        <div class="section-heading section-heading--sky">
-          <h2>💳 各支付方式消費累計</h2>
+      <!-- 各支付方式消費累計（預設收合，點選才展開顯示） -->
+      <section class="sketch-card collapsible-card is-collapsed" id="payment-summary-card">
+        <div class="section-heading section-heading--sky collapsible-heading" id="payment-summary-toggle" role="button" tabindex="0" aria-expanded="false" aria-controls="payment-summary-body">
+          <div class="collapsible-title-group">
+            <h2>💳 各支付方式消費累計</h2>
+            <span class="collapse-pill" id="payment-summary-toggle-label">點此展開 ▾</span>
+          </div>
           <button class="text-link-btn" type="button" data-jump-tab="categories">調整支付方式與順序 →</button>
         </div>
-        <div class="payment-summary-grid" id="payment-summary-grid"></div>
+        <div class="collapsible-body" id="payment-summary-body" hidden>
+          <div class="payment-summary-grid" id="payment-summary-grid"></div>
+        </div>
       </section>
 
       <!-- 兩欄區：左邊記帳表單、右邊每月支出佔比圓餅圖 -->
