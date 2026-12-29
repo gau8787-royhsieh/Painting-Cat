@@ -51,6 +51,7 @@ let state = loadState();
 const ui = {
   activeTab: 'ledger',
   paymentSummaryExpanded: false,
+  selectedSummaryPaymentId: '',
   formType: 'expense',
   selectedCategoryId: '',
   selectedPaymentId: '',
@@ -199,34 +200,84 @@ function renderPaymentSummary() {
   const y = String(getCurrentYear());
   const pms = getActivePaymentMethods(state);
   const txs = getActiveTransactions(state).filter((t) => t.type === 'expense');
+  const container = document.getElementById('payment-summary-grid');
 
-  const grid = document.getElementById('payment-summary-grid');
-  grid.innerHTML = pms
-    .map((pm) => {
-      let dSum = 0;
-      let mSum = 0;
-      let ySum = 0;
-      for (const t of txs) {
-        if (t.paymentMethodId !== pm.id) continue;
-        if (t.date === today) dSum += t.amount;
-        if (t.date.startsWith(ym)) mSum += t.amount;
-        if (t.date.startsWith(y)) ySum += t.amount;
-      }
-      return `
-        <div class="payment-summary-item">
-          <div class="payment-summary-title">
-            <span>${escapeHtml(pm.icon)} ${escapeHtml(pm.name)}</span>
-            ${pm.isCreditCard ? '<span class="cc-tag">可分期</span>' : ''}
-          </div>
-          <div class="payment-summary-rows">
-            <div class="payment-summary-row"><span>今日</span><strong>${formatCurrency(dSum)}</strong></div>
-            <div class="payment-summary-row"><span>本月</span><strong>${formatCurrency(mSum)}</strong></div>
-            <div class="payment-summary-row"><span>今年</span><strong>${formatCurrency(ySum)}</strong></div>
-          </div>
-        </div>
-      `;
-    })
+  if (pms.length === 0) {
+    container.innerHTML = `<div class="chart-empty" style="padding:14px;"><div class="chart-empty__desc">尚未設定支付方式</div></div>`;
+    return;
+  }
+
+  // 確保目前選中的支付頁籤仍有效，預設選取第一個支付方式
+  if (!pms.some((p) => p.id === ui.selectedSummaryPaymentId)) {
+    ui.selectedSummaryPaymentId = pms[0].id;
+  }
+
+  const activePm = pms.find((p) => p.id === ui.selectedSummaryPaymentId) || pms[0];
+  let dSum = 0;
+  let dCount = 0;
+  let mSum = 0;
+  let mCount = 0;
+  let ySum = 0;
+  let yCount = 0;
+
+  for (const t of txs) {
+    if (t.paymentMethodId !== activePm.id) continue;
+    if (t.date === today) {
+      dSum += t.amount;
+      dCount++;
+    }
+    if (t.date.startsWith(ym)) {
+      mSum += t.amount;
+      mCount++;
+    }
+    if (t.date.startsWith(y)) {
+      ySum += t.amount;
+      yCount++;
+    }
+  }
+
+  const tabsHtml = pms
+    .map(
+      (pm) => `
+      <button type="button"
+        class="payment-tab-btn ${pm.id === activePm.id ? 'is-active' : ''}"
+        role="tab"
+        aria-selected="${pm.id === activePm.id ? 'true' : 'false'}"
+        data-summary-pm="${escapeHtml(pm.id)}">
+        ${escapeHtml(pm.icon)} ${escapeHtml(pm.name)}
+      </button>
+    `
+    )
     .join('');
+
+  container.innerHTML = `
+    <div class="payment-tabs-bar" role="tablist" aria-label="支付方式切換頁籤">
+      ${tabsHtml}
+    </div>
+    <div class="payment-single-card" role="tabpanel">
+      <div class="payment-single-head">
+        <span class="payment-single-title">${escapeHtml(activePm.icon)} ${escapeHtml(activePm.name)}</span>
+        ${activePm.isCreditCard ? '<span class="cc-tag">信用卡・可分期</span>' : '<span class="meta-pill">一般支付</span>'}
+      </div>
+      <div class="payment-single-stats">
+        <div class="payment-stat-box">
+          <div class="payment-stat-label">☀️ 今日消費</div>
+          <div class="payment-stat-value">${formatCurrency(dSum)}</div>
+          <div class="payment-stat-sub">${dCount} 筆</div>
+        </div>
+        <div class="payment-stat-box">
+          <div class="payment-stat-label">🗓️ 本月消費</div>
+          <div class="payment-stat-value">${formatCurrency(mSum)}</div>
+          <div class="payment-stat-sub">${mCount} 筆</div>
+        </div>
+        <div class="payment-stat-box">
+          <div class="payment-stat-label">📅 今年消費</div>
+          <div class="payment-stat-value">${formatCurrency(ySum)}</div>
+          <div class="payment-stat-sub">${yCount} 筆</div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 const CUSTOM_SUBITEM_VALUE = '__custom__';
@@ -1030,6 +1081,14 @@ function initEventListeners() {
       }
     });
   }
+
+  // 支付方式頁籤切換（一次只顯示一種支付方式）
+  document.getElementById('payment-summary-grid').addEventListener('click', (e) => {
+    const tabBtn = e.target.closest('[data-summary-pm]');
+    if (!tabBtn) return;
+    ui.selectedSummaryPaymentId = tabBtn.dataset.summaryPm;
+    renderPaymentSummary();
+  });
 
   // 關閉彈窗按鈕與背景點擊關閉
   document.querySelectorAll('[data-close-modal]').forEach((btn) => {
