@@ -369,6 +369,51 @@ body.is-dragging-sortable {
 .budget-fill--warn { background: var(--orange-warm); }
 .budget-fill--over { background: var(--coral); }
 
+/* 支付方式累計摺疊卡片（預設收合，點選才展開） */
+.collapsible-card.is-collapsed {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+
+.collapsible-heading {
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 0;
+}
+
+.collapsible-title-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.collapse-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-soft);
+  color: var(--ink);
+  border: 1.8px solid var(--ink);
+  box-shadow: 1px 2px 0 var(--ink);
+  transition: background 0.12s ease;
+}
+
+.collapsible-heading:hover .collapse-pill {
+  background: var(--moon);
+}
+
+.collapsible-body {
+  margin-top: 14px;
+}
+
+.collapsible-body[hidden] {
+  display: none !important;
+}
+
 /* 支付方式累計列 */
 .payment-summary-grid {
   display: grid;
@@ -538,13 +583,11 @@ body.is-dragging-sortable {
 }
 
 .sketch-select {
+  display: inline-block;
   appearance: none;
   -webkit-appearance: none;
   padding-right: 34px !important;
   background-color: #FFFDF8;
-   
-display: inline-block;
-
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1.5 1.5L6 6.2L10.5 1.5' fill='none' stroke='%232D2620' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
@@ -553,11 +596,8 @@ display: inline-block;
 }
 
 .sketch-select::picker-icon {
-   
-display: none;
+  display: none;
 }
-
-
 
 /* 修正 iOS Safari 原生日期／月份輸入框預設最小寬度導致撐破卡片右邊框的問題 */
 input[type="date"].sketch-input,
