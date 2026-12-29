@@ -228,6 +228,63 @@ function renderPaymentSummary() {
     .join('');
 }
 
+const CUSTOM_SUBITEM_VALUE = '__custom__';
+
+/**
+ * 渲染「細項名稱」下拉式選單，並依目前值自動決定是否展開自訂細項輸入框
+ * @param {HTMLSelectElement} selectEl - 細項下拉選單元素
+ * @param {HTMLInputElement} inputEl - 自訂細項文字輸入框
+ * @param {string[]} subitems - 依拖曳順序排列的預設細項清單
+ * @param {string} currentValue - 目前已選或已填入的細項名稱
+ */
+function populateSubitemSelect(selectEl, inputEl, subitems = [], currentValue = '') {
+  if (!selectEl || !inputEl) return;
+  const list = Array.isArray(subitems) ? subitems : [];
+  const trimmed = String(currentValue || '').trim();
+
+  const opts = [
+    `<option value="">-- 請選擇細項（未選則帶入分類名稱）--</option>`,
+    ...list.map((sub) => `<option value="${escapeHtml(sub)}">${escapeHtml(sub)}</option>`),
+    `<option value="${CUSTOM_SUBITEM_VALUE}">✏️ 自行輸入其他細項...</option>`,
+  ];
+  selectEl.innerHTML = opts.join('');
+
+  if (trimmed && list.includes(trimmed)) {
+    selectEl.value = trimmed;
+    inputEl.value = trimmed;
+    inputEl.hidden = true;
+  } else if (trimmed) {
+    selectEl.value = CUSTOM_SUBITEM_VALUE;
+    inputEl.value = trimmed;
+    inputEl.hidden = false;
+  } else if (list.length === 0) {
+    selectEl.value = CUSTOM_SUBITEM_VALUE;
+    inputEl.value = '';
+    inputEl.hidden = false;
+  } else {
+    selectEl.value = '';
+    inputEl.value = '';
+    inputEl.hidden = true;
+  }
+}
+
+/** 綁定細項下拉式選單變更事件：選預設項目自動帶入，選「自行輸入」則展開輸入框 */
+function bindSubitemSelect(selectId, inputId) {
+  const selectEl = document.getElementById(selectId);
+  const inputEl = document.getElementById(inputId);
+  if (!selectEl || !inputEl) return;
+  selectEl.addEventListener('change', () => {
+    if (selectEl.value === CUSTOM_SUBITEM_VALUE) {
+      inputEl.hidden = false;
+      inputEl.value = '';
+      inputEl.focus();
+    } else {
+      inputEl.value = selectEl.value;
+      inputEl.hidden = true;
+    }
+  });
+}
+
 function renderTxFormOptions() {
   ensureValidSelections();
 
@@ -236,32 +293,23 @@ function renderTxFormOptions() {
     btn.classList.toggle('is-active', btn.dataset.type === ui.formType);
   });
 
-  // 依拖曳順序顯示分類 Pills
+  // 依拖曳順序顯示分類下拉選單
   const cats = getActiveCategories(state, ui.formType);
-  const catWrap = document.getElementById('tx-category-pills');
-  catWrap.innerHTML = cats
+  const catSelect = document.getElementById('tx-category');
+  catSelect.innerHTML = cats
     .map(
-      (c) => `
-      <button type="button" class="choice-pill ${c.id === ui.selectedCategoryId ? 'is-selected' : ''}"
-        data-select-cat="${escapeHtml(c.id)}"
-        style="${c.id === ui.selectedCategoryId ? `background:${sanitizeHexColor(c.color)}` : ''}">
-        ${escapeHtml(c.icon)} ${escapeHtml(c.name)}
-      </button>
-    `
+      (c) =>
+        `<option value="${escapeHtml(c.id)}" ${c.id === ui.selectedCategoryId ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`
     )
     .join('');
 
-  // 依拖曳順序顯示支付方式 Pills
+  // 依拖曳順序顯示支付方式下拉選單
   const pms = getActivePaymentMethods(state);
-  const pmWrap = document.getElementById('tx-payment-pills');
-  pmWrap.innerHTML = pms
+  const pmSelect = document.getElementById('tx-payment');
+  pmSelect.innerHTML = pms
     .map(
-      (p) => `
-      <button type="button" class="choice-pill ${p.id === ui.selectedPaymentId ? 'is-selected' : ''}"
-        data-select-pm="${escapeHtml(p.id)}">
-        ${escapeHtml(p.icon)} ${escapeHtml(p.name)}
-      </button>
-    `
+      (p) =>
+        `<option value="${escapeHtml(p.id)}" ${p.id === ui.selectedPaymentId ? 'selected' : ''}>${escapeHtml(p.icon)} ${escapeHtml(p.name)}</option>`
     )
     .join('');
 
@@ -274,19 +322,11 @@ function renderTxFormOptions() {
     updateInstallmentPreview();
   }
 
-  // 依拖曳順序顯示目前分類的細項快速點選 Chips
+  // 依拖曳順序顯示目前分類的細項下拉式選單
   const selectedCat = cats.find((c) => c.id === ui.selectedCategoryId);
-  const subChipsWrap = document.getElementById('tx-subitem-chips');
-  const currentSubVal = document.getElementById('tx-subitem').value.trim();
-  const subitems = selectedCat?.subitems || [];
-  subChipsWrap.innerHTML = subitems
-    .map(
-      (sub) => `
-      <button type="button" class="subitem-chip-btn ${currentSubVal === sub ? 'is-selected' : ''}"
-        data-pick-subitem="${escapeHtml(sub)}">${escapeHtml(sub)}</button>
-    `
-    )
-    .join('');
+  const subSelect = document.getElementById('tx-subitem-select');
+  const subInput = document.getElementById('tx-subitem');
+  populateSubitemSelect(subSelect, subInput, selectedCat?.subitems || [], subInput.value);
 }
 
 function updateInstallmentPreview() {
@@ -521,14 +561,11 @@ function renderRecurringTab() {
     )
     .join('');
 
-  // 固定支出細項快速點選 Chips
+  // 固定支出細項下拉式選單
   const currentCat = expCats.find((c) => c.id === recCatEl.value) || expCats[0];
-  document.getElementById('rec-subitem-chips').innerHTML = (currentCat?.subitems || [])
-    .map(
-      (sub) =>
-        `<button type="button" class="subitem-chip-btn" data-rec-pick-sub="${escapeHtml(sub)}">${escapeHtml(sub)}</button>`
-    )
-    .join('');
+  const recSubSelect = document.getElementById('rec-subitem-select');
+  const recSubInput = document.getElementById('rec-subitem');
+  populateSubitemSelect(recSubSelect, recSubInput, currentCat?.subitems || [], recSubInput.value);
 
   // 年份下拉
   const curY = getCurrentYear();
@@ -1022,28 +1059,19 @@ function initEventListeners() {
     });
   });
 
-  // 記帳表單：點選分類／支付方式／細項 Chips（事件委派）
-  document.getElementById('tx-category-pills').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-select-cat]');
-    if (!btn) return;
-    ui.selectedCategoryId = btn.dataset.selectCat;
+  // 記帳表單：選擇分類／支付方式／細項下拉式選單
+  document.getElementById('tx-category').addEventListener('change', (e) => {
+    ui.selectedCategoryId = e.target.value;
     document.getElementById('tx-subitem').value = '';
     renderTxFormOptions();
   });
 
-  document.getElementById('tx-payment-pills').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-select-pm]');
-    if (!btn) return;
-    ui.selectedPaymentId = btn.dataset.selectPm;
+  document.getElementById('tx-payment').addEventListener('change', (e) => {
+    ui.selectedPaymentId = e.target.value;
     renderTxFormOptions();
   });
 
-  document.getElementById('tx-subitem-chips').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-pick-subitem]');
-    if (!btn) return;
-    document.getElementById('tx-subitem').value = btn.dataset.pickSubitem;
-    renderTxFormOptions();
-  });
+  bindSubitemSelect('tx-subitem-select', 'tx-subitem');
 
   document.getElementById('tx-installments').addEventListener('change', updateInstallmentPreview);
   document.getElementById('tx-amount').addEventListener('input', updateInstallmentPreview);
@@ -1195,16 +1223,14 @@ function initEventListeners() {
   });
 
   document.getElementById('edit-tx-type').addEventListener('change', () => {
+    document.getElementById('edit-tx-subitem').value = '';
     populateEditTxCategorySelect(document.getElementById('edit-tx-type').value);
   });
   document.getElementById('edit-tx-category').addEventListener('change', () => {
-    renderEditTxSubitemChips(document.getElementById('edit-tx-category').value);
+    document.getElementById('edit-tx-subitem').value = '';
+    renderEditTxSubitemSelect(document.getElementById('edit-tx-category').value, '');
   });
-  document.getElementById('edit-tx-subitem-chips').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-edit-pick-sub]');
-    if (!btn) return;
-    document.getElementById('edit-tx-subitem').value = btn.dataset.editPickSub;
-  });
+  bindSubitemSelect('edit-tx-subitem-select', 'edit-tx-subitem');
 
   // 儲存收支編輯
   document.getElementById('edit-tx-form').addEventListener('submit', (e) => {
@@ -1241,12 +1267,11 @@ function initEventListeners() {
   });
 
   // ---------- 固定支出事件 ----------
-  document.getElementById('rec-category').addEventListener('change', () => renderRecurringTab());
-  document.getElementById('rec-subitem-chips').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-rec-pick-sub]');
-    if (!btn) return;
-    document.getElementById('rec-subitem').value = btn.dataset.recPickSub;
+  document.getElementById('rec-category').addEventListener('change', () => {
+    document.getElementById('rec-subitem').value = '';
+    renderRecurringTab();
   });
+  bindSubitemSelect('rec-subitem-select', 'rec-subitem');
   document.getElementById('rec-year-select').addEventListener('change', (e) => {
     ui.recYear = Number(e.target.value) || getCurrentYear();
     renderRecurringTab();
@@ -1299,13 +1324,10 @@ function initEventListeners() {
 
   // 編輯固定支出彈窗事件
   document.getElementById('edit-rec-category').addEventListener('change', () => {
-    renderEditRecSubitemChips(document.getElementById('edit-rec-category').value);
+    document.getElementById('edit-rec-subitem').value = '';
+    renderEditRecSubitemSelect(document.getElementById('edit-rec-category').value, '');
   });
-  document.getElementById('edit-rec-subitem-chips').addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-edit-rec-pick-sub]');
-    if (!btn) return;
-    document.getElementById('edit-rec-subitem').value = btn.dataset.editRecPickSub;
-  });
+  bindSubitemSelect('edit-rec-subitem-select', 'edit-rec-subitem');
   document.getElementById('edit-rec-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const id = document.getElementById('edit-rec-id').value;
@@ -1678,7 +1700,7 @@ function initEventListeners() {
 }
 
 // ==================== 編輯彈窗開啟輔助函式 ====================
-function populateEditTxCategorySelect(type, selectedId = '') {
+function populateEditTxCategorySelect(type, selectedId = '', currentSubitem = '') {
   const cats = getActiveCategories(state, type);
   const el = document.getElementById('edit-tx-category');
   el.innerHTML = cats
@@ -1687,18 +1709,17 @@ function populateEditTxCategorySelect(type, selectedId = '') {
         `<option value="${escapeHtml(c.id)}" ${c.id === selectedId ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`
     )
     .join('');
-  renderEditTxSubitemChips(el.value);
+  renderEditTxSubitemSelect(el.value, currentSubitem);
 }
 
-function renderEditTxSubitemChips(catId) {
+function renderEditTxSubitemSelect(catId, currentSubitem = '') {
   const cat = state.categories.find((c) => c.id === catId);
-  const wrap = document.getElementById('edit-tx-subitem-chips');
-  wrap.innerHTML = (cat?.subitems || [])
-    .map(
-      (s) =>
-        `<button type="button" class="subitem-chip-btn" data-edit-pick-sub="${escapeHtml(s)}">${escapeHtml(s)}</button>`
-    )
-    .join('');
+  populateSubitemSelect(
+    document.getElementById('edit-tx-subitem-select'),
+    document.getElementById('edit-tx-subitem'),
+    cat?.subitems || [],
+    currentSubitem
+  );
 }
 
 function openEditTxModal(txId) {
@@ -1708,10 +1729,9 @@ function openEditTxModal(txId) {
   document.getElementById('edit-tx-type').value = tx.type;
   document.getElementById('edit-tx-date').value = tx.date;
   document.getElementById('edit-tx-amount').value = tx.amount;
-  document.getElementById('edit-tx-subitem').value = tx.subitem || '';
   document.getElementById('edit-tx-note').value = tx.note || '';
 
-  populateEditTxCategorySelect(tx.type, tx.categoryId);
+  populateEditTxCategorySelect(tx.type, tx.categoryId, tx.subitem || '');
 
   const pms = getActivePaymentMethods(state);
   document.getElementById('edit-tx-payment').innerHTML = pms
@@ -1740,15 +1760,14 @@ function openEditCatModal(catId) {
   openModal('edit-cat-modal');
 }
 
-function renderEditRecSubitemChips(catId) {
+function renderEditRecSubitemSelect(catId, currentSubitem = '') {
   const cat = state.categories.find((c) => c.id === catId);
-  const wrap = document.getElementById('edit-rec-subitem-chips');
-  wrap.innerHTML = (cat?.subitems || [])
-    .map(
-      (s) =>
-        `<button type="button" class="subitem-chip-btn" data-edit-rec-pick-sub="${escapeHtml(s)}">${escapeHtml(s)}</button>`
-    )
-    .join('');
+  populateSubitemSelect(
+    document.getElementById('edit-rec-subitem-select'),
+    document.getElementById('edit-rec-subitem'),
+    cat?.subitems || [],
+    currentSubitem
+  );
 }
 
 function openEditRecModal(recId) {
@@ -1759,7 +1778,6 @@ function openEditRecModal(recId) {
   document.getElementById('edit-rec-cycle').value = rec.cycle || 'monthly';
   document.getElementById('edit-rec-amount').value = rec.amount;
   document.getElementById('edit-rec-start-date').value = rec.startDate || getTodayStr();
-  document.getElementById('edit-rec-subitem').value = rec.subitem || '';
   document.getElementById('edit-rec-note').value = rec.note || '';
 
   const expCats = getActiveCategories(state, 'expense');
@@ -1769,7 +1787,7 @@ function openEditRecModal(recId) {
         `<option value="${escapeHtml(c.id)}" ${c.id === rec.categoryId ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`
     )
     .join('');
-  renderEditRecSubitemChips(document.getElementById('edit-rec-category').value);
+  renderEditRecSubitemSelect(document.getElementById('edit-rec-category').value, rec.subitem || '');
 
   const pms = getActivePaymentMethods(state);
   document.getElementById('edit-rec-payment').innerHTML = pms
