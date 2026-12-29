@@ -86,17 +86,18 @@
               </div>
             </div>
 
-            <div class="form-group">
-              <div class="form-label-row">
-                <label class="form-label">選擇分類</label>
-                <button type="button" class="text-link-btn" data-jump-tab="categories">+ 自訂／拖曳排序</button>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <div class="form-label-row">
+                  <label class="form-label" for="tx-category">選擇分類</label>
+                  <button type="button" class="text-link-btn" data-jump-tab="categories">+ 自訂／拖曳排序</button>
+                </div>
+                <select class="sketch-select" id="tx-category" required></select>
               </div>
-              <div class="pill-group" id="tx-category-pills"></div>
-            </div>
-
-            <div class="form-group">
-              <label class="form-label">支付方式</label>
-              <div class="pill-group" id="tx-payment-pills"></div>
+              <div class="form-group">
+                <label class="form-label" for="tx-payment">支付方式</label>
+                <select class="sketch-select" id="tx-payment" required></select>
+              </div>
             </div>
 
             <!-- 信用卡分期（選擇信用卡＋支出時動態顯示） -->
@@ -107,9 +108,9 @@
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="tx-subitem">細項名稱（可點選或自行輸入）</label>
-              <div class="pill-group" id="tx-subitem-chips" style="margin-bottom: 8px;"></div>
-              <input class="sketch-input" type="text" id="tx-subitem" placeholder="例如：午餐便當、捷運車資..." />
+              <label class="form-label" for="tx-subitem-select">細項名稱</label>
+              <select class="sketch-select" id="tx-subitem-select"></select>
+              <input class="sketch-input subitem-custom-input" type="text" id="tx-subitem" placeholder="請輸入自訂細項名稱，例如：午餐便當、捷運車資..." hidden />
             </div>
 
             <div class="form-group">
@@ -223,9 +224,9 @@
           </div>
 
           <div class="form-group">
-            <label class="form-label" for="rec-subitem">固定支出細項</label>
-            <div class="pill-group" id="rec-subitem-chips" style="margin-bottom:8px;"></div>
-            <input class="sketch-input" type="text" id="rec-subitem" placeholder="點選細項或自行輸入" />
+            <label class="form-label" for="rec-subitem-select">固定支出細項</label>
+            <select class="sketch-select" id="rec-subitem-select"></select>
+            <input class="sketch-input subitem-custom-input" type="text" id="rec-subitem" placeholder="請輸入自訂固定支出細項" hidden />
           </div>
 
           <div class="form-group">
@@ -412,9 +413,9 @@
           <select class="sketch-select" id="edit-tx-payment"></select>
         </div>
         <div class="form-group">
-          <label class="form-label" for="edit-tx-subitem">細項名稱</label>
-          <div class="pill-group" id="edit-tx-subitem-chips" style="margin-bottom:8px;"></div>
-          <input class="sketch-input" type="text" id="edit-tx-subitem" />
+          <label class="form-label" for="edit-tx-subitem-select">細項名稱</label>
+          <select class="sketch-select" id="edit-tx-subitem-select"></select>
+          <input class="sketch-input subitem-custom-input" type="text" id="edit-tx-subitem" placeholder="請輸入自訂細項名稱" hidden />
         </div>
         <div class="form-group">
           <label class="form-label" for="edit-tx-note">附註備忘</label>
@@ -571,9 +572,9 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label" for="edit-rec-subitem">固定支出細項</label>
-          <div class="pill-group" id="edit-rec-subitem-chips" style="margin-bottom:8px;"></div>
-          <input class="sketch-input" type="text" id="edit-rec-subitem" placeholder="點選細項或自行輸入" />
+          <label class="form-label" for="edit-rec-subitem-select">固定支出細項</label>
+          <select class="sketch-select" id="edit-rec-subitem-select"></select>
+          <input class="sketch-input subitem-custom-input" type="text" id="edit-rec-subitem" placeholder="請輸入自訂固定支出細項" hidden />
         </div>
         <div class="form-group">
           <label class="form-label" for="edit-rec-note">📝 附註說明</label>
